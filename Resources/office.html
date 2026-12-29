@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Agent Office</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; font-src 'self' file:">
+<style>
+@font-face{font-family:"Inter Tight";src:url(inter-tight.woff2);font-weight:100 900}
+@font-face{font-family:"Bricolage Grotesque";src:url(bricolage-grotesque.woff2);font-weight:200 800}
+@font-face{font-family:"JetBrains Mono";src:url(jetbrains-mono.woff2);font-weight:100 800}
+:root{--bg:#0d0d0c;--bg-2:#141412;--bg-3:#1b1b18;--ink:#f3f0e8;--ink-2:rgba(243,240,232,.68);--line:rgba(243,240,232,.12);--line-2:rgba(243,240,232,.22);--lime:#c1ff72;--amber:#ffb84d;--head:"Bricolage Grotesque","Inter Tight",sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;color:var(--ink);font:14px/1.4 "Inter Tight",system-ui,sans-serif;user-select:none;-webkit-user-select:none;cursor:default}
+body{background:radial-gradient(60% 55% at 62% 0,rgba(92,72,190,.2),transparent),radial-gradient(50% 45% at 20% 100%,rgba(193,255,114,.09),transparent),linear-gradient(rgba(243,240,232,.045) 1px,transparent 1px) 0 0/68px 68px,linear-gradient(90deg,rgba(243,240,232,.045) 1px,transparent 1px) 0 0/68px 68px,var(--bg)}
+canvas{position:absolute;inset:0;width:100%;height:100%;outline:none}
+#list{position:absolute;top:14px;right:14px;bottom:68px;width:294px;background:var(--bg-2);border:1px solid var(--line-2);border-radius:24px;display:flex;flex-direction:column;overflow:hidden}
+body.nolist #list{display:none}
+#counts{display:flex;justify-content:space-between;padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+#counts div{color:var(--ink-2);font-size:13px}#counts b{display:block;font:600 30px/1 var(--head);letter-spacing:-.04em;color:var(--ink);margin-bottom:4px}
+#counts .live b{color:var(--lime)}#counts .hot b{color:var(--amber)}
+#usage{padding:14px 20px 15px;border-bottom:1px solid var(--line);font-size:13px}#usage:empty{display:none}
+#usage .lim{margin-bottom:12px}#usage .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}#usage .top b{font-variant-numeric:tabular-nums}
+#usage .track{height:6px;border-radius:3px;background:var(--line);margin:6px 0 5px;overflow:hidden}#usage .track i{display:block;height:100%;border-radius:3px;background:var(--lime)}
+#usage .warn .track i{background:var(--amber)}#usage .full .track i{background:#ff6b5e}#usage p{color:var(--ink-2)}#usage p b{color:var(--ink);font-weight:600}
+#teams{display:flex;flex-wrap:wrap;gap:6px 14px;padding:12px 20px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}#teams:empty{display:none}#teams span{display:flex;align-items:center;gap:6px}#teams b{color:var(--ink);font-weight:600}
+canvas.shirt{position:static;width:18px;height:15px;image-rendering:pixelated}
+#heat{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}#heat:empty{display:none}
+#heat b{color:var(--ink);font-weight:600}#heat .l0{color:var(--lime)}#heat .l1{color:var(--amber)}#heat .l2,#heat .l3{color:#ff6b5e}
+.spent{padding:0 10px 4px;font-size:13px;color:var(--ink-2)}
+#rows{overflow-y:auto;flex:1;padding:6px 10px 14px}#rows::-webkit-scrollbar{width:0}
+h2{font:600 17px/1.2 var(--head);letter-spacing:-.03em;padding:16px 10px 6px;display:flex;gap:8px;align-items:baseline}
+h2 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+h2 .port{background:none;border:0;border-radius:6px;padding:3px 6px;margin-right:-6px;flex:none;color:var(--lime);font:500 11.5px "JetBrains Mono",monospace;letter-spacing:0}
+h2 .port:hover{background:var(--lime);color:var(--bg)}
+.row{display:grid;grid-template-columns:8px 1fr auto;gap:1px 10px;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:8px 10px;border-radius:14px;transition:background .2s var(--ease)}
+.row:hover{background:var(--bg-3)}.row.sel{background:var(--lime);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.row.sub{padding-left:28px}
+.row i{width:8px;height:8px;border-radius:50%;margin-top:6px;background:#8f8b7d}
+.row.working i{background:var(--lime)}.row.waiting i{background:var(--amber)}.row.sel i{background:#3f6b12}
+.row strong,.row em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-weight:600}
+.row em{grid-column:2/4;font-size:13px;font-weight:400;color:var(--ink-2)}.row.waiting em{color:var(--amber)}
+.row time{font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}.row.sel em,.row.sel time{color:rgba(13,13,12,.75)}
+.none{padding:4px 10px 8px;color:var(--ink-2)}
+#bar{position:absolute;right:14px;bottom:14px;min-width:294px;justify-content:space-between;display:flex;gap:2px;background:var(--bg-2);border:1px solid var(--line-2);border-radius:999px;padding:4px}
+#bar button{white-space:nowrap;background:none;border:0;color:var(--ink);font:inherit;font-weight:500;padding:6px 13px;border-radius:999px}
+#bar button:hover{background:var(--bg-3)}
+#card{position:absolute;left:14px;top:14px;width:310px;background:var(--bg-2);border:1px solid var(--line-2);border-radius:24px;padding:20px;display:none}
+#card.on{display:block}#card h3{font:600 20px/1.2 var(--head);letter-spacing:-.03em;padding-right:26px;overflow-wrap:anywhere}
+#card p{color:var(--ink-2);margin-top:4px;overflow-wrap:anywhere}#card .now{color:var(--lime);margin:12px 0}
+#card .x{position:absolute;right:12px;top:12px;width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:18px}#card .x:hover{background:var(--bg-3)}
+#card .open{margin-top:16px;padding:9px 16px;border:0;border-radius:999px;background:var(--lime);color:var(--bg);font:inherit;font-weight:600}
+</style></head><body>
+<canvas id="c" aria-label="Office floor with one person for each agent"></canvas>
+<aside id="list"><div id="counts"></div><section id="usage" aria-label="Usage"></section><section id="teams" aria-label="T-shirt colours by team"></section><section id="heat" aria-label="Mac temperature"></section><div id="rows"></div></aside>
+<div id="card"></div>
+<div id="bar"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button><button id="desk">My desk</button><button id="tog">Hide list</button></div>
+<script src="sprites.js"></script><script src="world.js"></script><script src="places.js"></script><script src="walk.js"></script><script src="office.js"></script>
+</body></html>

@@ -1,0 +1,5 @@
+.DS_Store
+# built by build.sh
+build/Agent Office.app/
+build/AppIcon.iconset/
+build/icon-tool

@@ -1,0 +1,227 @@
+{
+ "projects": [
+  {
+   "id": "/x/aistore",
+   "name": "aistore-ae",
+   "path": "/x/aistore",
+   "servers": [
+    {
+     "port": 8000,
+     "cmd": "php"
+    }
+   ],
+   "today": 2340000
+  },
+  {
+   "id": "/x/invoicer",
+   "name": "Invoicer",
+   "path": "/x/invoicer",
+   "servers": []
+  },
+  {
+   "id": "/x/portfolio",
+   "name": "portfolio",
+   "path": "/x/portfolio",
+   "servers": [
+    {
+     "port": 5173,
+     "cmd": "node"
+    }
+   ]
+  },
+  {
+   "id": "/x/store",
+   "name": "Sections-Store",
+   "path": "/x/store",
+   "servers": []
+  },
+  {
+   "id": "/x/tools",
+   "name": "A project with quite a long folder name",
+   "path": "/x/tools",
+   "servers": [
+    {
+     "port": 3000,
+     "cmd": "node"
+    }
+   ]
+  }
+ ],
+ "agents": [
+  {
+   "id": "a1",
+   "project": "/x/aistore",
+   "name": "Checkout redesign",
+   "kind": "lead",
+   "tool": "Claude",
+   "type": "",
+   "status": "working",
+   "act": "delegate",
+   "text": "Briefing: Test the cart page",
+   "since": 1798450000000,
+   "app": "VS Code"
+  },
+  {
+   "id": "s1",
+   "parent": "a1",
+   "project": "/x/aistore",
+   "name": "Build cart drawer",
+   "kind": "sub",
+   "tool": "Claude",
+   "type": "developer",
+   "status": "working",
+   "act": "edit",
+   "text": "Editing cart-drawer.blade.php",
+   "since": 1798455000000,
+   "app": ""
+  },
+  {
+   "id": "s2",
+   "parent": "a1",
+   "project": "/x/aistore",
+   "name": "Check mobile layout",
+   "kind": "sub",
+   "tool": "Claude",
+   "type": "qa",
+   "status": "working",
+   "act": "web",
+   "text": "Using the browser",
+   "since": 1798455000000,
+   "app": ""
+  },
+  {
+   "id": "s3",
+   "parent": "a1",
+   "project": "/x/aistore",
+   "name": "Product photo ideas",
+   "kind": "sub",
+   "tool": "Claude",
+   "type": "creative",
+   "status": "working",
+   "act": "think",
+   "text": "Thinking",
+   "since": 1798455000000,
+   "app": ""
+  },
+  {
+   "id": "s4",
+   "parent": "a1",
+   "project": "/x/aistore",
+   "name": "Payment check",
+   "kind": "sub",
+   "tool": "Claude",
+   "type": "security",
+   "status": "working",
+   "act": "read",
+   "text": "Reading PaymentController.php",
+   "since": 1798455000000,
+   "app": ""
+  },
+  {
+   "id": "a2",
+   "project": "/x/invoicer",
+   "name": "Invoice PDF export",
+   "kind": "lead",
+   "tool": "Claude",
+   "type": "",
+   "status": "waiting",
+   "act": "ask",
+   "text": "Has a question for you",
+   "since": 1798454000000,
+   "app": "Terminal"
+  },
+  {
+   "id": "a3",
+   "project": "/x/portfolio",
+   "name": "Contact form",
+   "kind": "lead",
+   "tool": "Codex",
+   "type": "",
+   "status": "working",
+   "act": "run",
+   "text": "Running a command",
+   "since": 1798454000000,
+   "app": "Codex"
+  },
+  {
+   "id": "a4",
+   "project": "/x/store",
+   "name": "Hero section",
+   "kind": "lead",
+   "tool": "Claude",
+   "type": "",
+   "status": "idle",
+   "act": "rest",
+   "text": "Taking a break",
+   "since": 1798354000000,
+   "app": "VS Code"
+  },
+  {
+   "id": "a5",
+   "project": "/x/store",
+   "name": "Theme settings",
+   "kind": "lead",
+   "tool": "Claude",
+   "type": "",
+   "status": "idle",
+   "act": "rest",
+   "text": "Taking a break",
+   "since": 1798354000000,
+   "app": "VS Code"
+  },
+  {
+   "id": "s5",
+   "parent": "a1",
+   "project": "/x/aistore",
+   "name": "Look up docs",
+   "kind": "sub",
+   "tool": "Claude",
+   "type": "web-fetch",
+   "status": "working",
+   "act": "web",
+   "text": "Reading a web page",
+   "since": 1798455000000,
+   "app": ""
+  },
+  {
+   "id": "s6",
+   "parent": "a1",
+   "project": "/x/aistore",
+   "name": "Tidy files",
+   "kind": "sub",
+   "tool": "Claude",
+   "type": "general-purpose",
+   "status": "working",
+   "act": "run",
+   "text": "Running a command",
+   "since": 1798455000000,
+   "app": ""
+  }
+ ],
+ "usage": {
+  "limits": [
+   {
+    "label": "This session, all models",
+    "percent": 93,
+    "resets": 1798467952776.542
+   },
+   {
+    "label": "This week, all models",
+    "percent": 78,
+    "resets": 1798719952776.543
+   },
+   {
+    "label": "This week, Fable",
+    "percent": 14,
+    "resets": 1000
+   }
+  ],
+  "fetched": 1798451752776.543,
+  "today": 12345678
+ },
+ "heat": {
+  "chip": 54,
+  "battery": 29,
+  "level": 0
+ }
+}
