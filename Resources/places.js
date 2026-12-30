@@ -1,7 +1,8 @@
 'use strict';
 // The places you can walk to. Each one is built the first time somebody goes there.
-const PLACES = { office: 'Office', meeting: 'Meeting room', games: 'Game room', street: 'Street', cafe: 'Café', gym: 'Gym', park: 'Park', roof: 'Rooftop', hr: 'HR' };
-const PARENT = { meeting: 'office', games: 'office', street: 'office', cafe: 'street', gym: 'street', park: 'street', roof: 'office', hr: 'meeting' };
+const PLACES = { office: 'Office', meeting: 'Meeting room', games: 'Game room', street: 'Street', cafe: 'Café', gym: 'Gym', park: 'Park', roof: 'Rooftop', hr: 'HR', police: 'Police station', cemetery: 'Cemetery' };
+const PARENT = { meeting: 'office', games: 'office', street: 'office', cafe: 'street', gym: 'street', park: 'street', roof: 'office', hr: 'meeting', police: 'street', cemetery: 'park' };
+const STREET_E = 118; // the last pavement tile in the east; the police station stands at that end
 // where agents on a break may go
 function breaks() { return ['cafe', 'games', 'gym', 'park'].concat(typeof S !== 'undefined' && S.owned?.includes('roof') ? 'roof' : []); }
 const built = {};
@@ -59,8 +60,16 @@ Object.assign(F, {
   planter: lazy(50, 28, p => { p(LINE, 0, 13, 50, 15); p('#7d6246', 1, 14, 48, 12); p('#96785a', 1, 14, 48, 2); p('#5b4631', 1, 20, 48, 1); for (let i = 0; i < 6; i++) { const x = 2 + i * 8, h = (i * 5) % 6; p(LINE, x - 1, 3 + h, 9, 12 - h); p('#2f4a20', x, 4 + h, 7, 10 - h); p('#446b2b', x + 1, 5 + h, 4, 4); p(['#e0699f', '#f3e2b8', '#9b78dc'][i % 3], x + 3, 4 + h, 2, 2); } }),
   fountain: lazy(66, 50, p => { p(LINE, 2, 22, 62, 28); p(LINE, 0, 26, 66, 20); p('#8b8f8a', 3, 23, 60, 25); p('#a9ada7', 3, 23, 60, 3); p('#35606f', 6, 28, 54, 12); p('#4b8194', 6, 28, 54, 2); p(LINE, 27, 6, 12, 28); p('#8b8f8a', 28, 7, 10, 26); p(LINE, 20, 4, 26, 7); p('#a9ada7', 21, 5, 24, 5); }),
 });
+Object.assign(F, {
+  board: lazy(30, 34, p => { p(LINE, 4, 14, 3, 20); p(LINE, 23, 14, 3, 20); p('#6b665a', 5, 14, 1, 19); p('#6b665a', 24, 14, 1, 19); p(LINE, 0, 0, 30, 20); p('#33472a', 1, 1, 28, 18); p('#4a6a38', 1, 1, 28, 2); for (const [x, c] of [[5, '#f0c39c'], [12, '#9a6540'], [19, '#dba577']]) { p(c, x + 1, 6, 4, 4); p('#f3f0e8', x, 10, 6, 5); } }),
+  memorial: lazy(34, 34, p => { p('rgba(0,0,0,.25)', 2, 30, 32, 4); p(LINE, 0, 6, 34, 26); p('#77736a', 1, 7, 32, 24); p('#8f8b7f', 1, 7, 32, 2); p('#5f5b53', 1, 28, 32, 3); p(LINE, 11, 0, 12, 7); p('#77736a', 12, 1, 10, 6); p('#8f8b7f', 12, 1, 10, 1); for (let y = 11; y < 27; y += 3) { p('#3f3c35', 4, y, 11, 1); p('#3f3c35', 19, y, 11 - y % 4, 1); } }),
+  pdesk: lazy(70, 36, p => { p(LINE, 0, 4, 70, 32); p('#5d6470', 1, 5, 68, 12); p('#778091', 1, 5, 68, 2); p('#2c3e6b', 1, 17, 68, 17); p('#1d2a4a', 1, 31, 68, 3); p('#4a63a0', 1, 17, 68, 1); p('#e8a93a', 30, 21, 10, 8); p('#f7cb74', 32, 23, 6, 4); p('#2c3e6b', 34, 24, 2, 2);
+    p(LINE, 6, 0, 18, 13); p('#1a2411', 7, 1, 16, 10); p(LIME, 9, 3, 8, 1); p('#6f9a3a', 9, 5, 11, 1); p('#6f9a3a', 9, 7, 6, 1); p('#ece7da', 44, 8, 12, 7); p('#8f8b7d', 46, 10, 8, 1); p('#8f8b7d', 46, 12, 6, 1); p(LINE, 60, 6, 5, 8); p(RED, 61, 7, 3, 3); }),
+  bars: lazy(64, 46, p => { for (let x = 1; x < 64; x += 5) { p('#5d6263', x, 3, 3, 41); p('#aeb4b5', x, 3, 1, 41); } p(LINE, 0, 0, 64, 4); p('#8b9192', 0, 1, 64, 2); p(LINE, 0, 42, 64, 4); p('#8b9192', 0, 43, 64, 2); p('#8b9192', 0, 21, 64, 2);
+    p(LINE, 15, 0, 2, 46); p(LINE, 32, 0, 2, 46); p(LINE, 26, 18, 7, 10); p('#c9cdcd', 27, 19, 5, 8); p(LINE, 29, 22, 1, 3); }),
+});
 // Moves an item forward or back in the drawing order
-const SORT = { sofa: -12, bench: -12, beanbag: -9, stool: -6, mchair: -7, boss: -7, treadmill: -26, mydesk: 2 };
+const SORT = { bars: 3, sofa: -12, bench: -12, beanbag: -9, stool: -6, mchair: -7, boss: -7, treadmill: -26, mydesk: 2 };
 
 // ---------- Building helpers ----------
 function shell(id, BW, BH) {
@@ -168,19 +177,40 @@ const BUILD = {
     me.put('plant', 21, 13); me.put('plant', 2, 13);
     me.lights = [[6, 7], [13, 7], [18, 8], [6, 12], [16, 12]]; me.paint(); return me;
   },
+  police() { // the front desk on the left, three cells along the back wall
+    const CELLS = [9, 14, 19], me = indoor('police', 24, 14, (b, p, g, { L, R, top, end }) => {
+      b.stone(L, top, R, end); b.wall(L, 22, R - L); p('#2c3e6b', L, 27, 122, 38); p('#4a63a0', L, 27, 122, 1); p('#1d2a4a', L, 63, 122, 2); p('#e8a93a', L, 26, 122, 1);
+      frame_(p, 106, 30, 32, 30, '#d9cfb4'); for (const [x, y, c] of [[109, 33, '#c98f63'], [124, 33, '#f0c39c'], [109, 47, '#9a6540'], [124, 47, '#dba577']]) { p('#8f8b7d', x, y, 11, 11); p(c, x + 3, y + 2, 5, 5); p('#33313a', x + 3, y + 1, 5, 2); p('#4a4438', x + 2, y + 7, 7, 4); } // wanted
+      p('#3d4042', 8 * T, 26, R - 8 * T, 41); for (let y = 34; y < 64; y += 9) p('#35383a', 8 * T, y, R - 8 * T, 1);
+      for (const x of CELLS) { p('#27292a', x * T, 67, 4 * T, 8 * T - 67); for (let y = 76; y < 8 * T - 4; y += 12) p('#2e3032', x * T, y, 4 * T, 1); frame_(p, x * T + 20, 31, 24, 17, '#8b8473'); p('#1b2433', x * T + 22, 33, 20, 13); for (const i of [6, 12]) p('#8b8473', x * T + 22 + i, 33, 2, 13); }
+      for (const x of [8, 13, 18, 23]) { p(LINE, x * T + 2, 22, 12, 8 * T - 20); p('#57534a', x * T + 3, 22, 10, 8 * T - 26); p('#6b665a', x * T + 3, 22, 2, 8 * T - 26); p('#3f3c35', x * T + 3, 8 * T - 4, 10, 5); }
+      b.rug(2 * T + 4, 9 * T, 6 * T, 44); p('#e8a93a', 9 * T, 9 * T + 4, 14 * T, 1); // the line visitors stay behind
+    });
+    addDoor(me, 'street', 'top', 4);
+    me.put('pdesk', 3, 7, 4, 1); me.block(4, 6, 2, 1); me.spot(5, 8, 'up', { act: 'police' });
+    me.cells = CELLS.map((x, i) => { me.put('bars', x, 7, 4, 1); me.put('bench', x + 1, 5, 2); me.spot(x + 2, 8, 'up', { act: 'visit', cell: i }); return { gate: { x: x + 1, y: 7 }, front: { x: x + 1, y: 8 }, seats: [x + 1, x + 2].map(x => ({ x, y: 5, dir: 'down', sit: true })) }; });
+    for (const x of [8, 13, 18, 23]) me.block(x, 4, 1, 4);
+    me.posts = [{ x: 9, y: 12, dir: 'up' }, { x: 12, y: 12, dir: 'up' }]; // where the two officers stand by
+    me.put('bench', 3, 12, 2); me.spot(3, 12, 'down', { sit: true }); me.spot(4, 12, 'down', { sit: true });
+    me.put('tallplant', 2, 4); me.put('plant', 23, 13); me.put('plant', 2, 13); me.put('tallplant', 16, 13); me.put('plant', 7, 13);
+    me.npcs.push({ id: 'sergeant', name: 'Sergeant', hat: 'police', look: { team: 'police', skin: 2, hair: 5, cut: 0, legs: 2, glasses: false, beard: true }, x: 5 * T, y: 7 * T, dir: 'down', path: [], phase: 0 });
+    me.lights = [[5, 9], [11, 10], [16, 10], [21, 10], [10, 5], [15, 5], [20, 5]]; me.paint(); return me;
+  },
   street() { // rows 7 to 17; the houses around it are drawn in town.js
-    const me = shell('street', 88, 17); me.by = 7; me.BH = 11; me.outdoor = true;
-    me.open(2, 7, 86, 3); me.open(2, 14, 86, 4); me.open(43, 10, 4, 4); // two pavements and a crossing
+    const me = shell('street', STREET_E + 2, 17); me.by = 7; me.BH = 11; me.outdoor = true;
+    me.open(2, 7, STREET_E, 3); me.open(2, 14, STREET_E, 4); me.open(43, 10, 4, 4); // two pavements and a crossing
     me.open(44, 6, 2, 1); me.doors.push({ to: 'office', x: 44, y: 6, w: 2, h: 1, in: { x: 44, y: 7, ox: 8, dir: 'down' } });
-    for (const [to, x] of [['park', 44], ['cafe', 5], ['gym', 85]]) { me.open(x, 17, 2, 1); me.doors.push({ to, side: 'bottom', x, y: 17, w: 2, h: 1, in: { x, y: 16, ox: 8, dir: 'up' } }); }
-    [9, 13, 17, 29, 33, 38, 51, 56, 61, 73, 78, 82].forEach(x => me.put('tree', x, 15)); [5, 12, 20, 27, 35, 41, 48, 54, 61, 69, 76, 84].forEach(x => me.put('lamp', x, 9));
+    for (const [to, x] of [['park', 44], ['cafe', 5], ['gym', 85], ['police', 99]]) { me.open(x, 17, 2, 1); me.doors.push({ to, side: 'bottom', x, y: 17, w: 2, h: 1, in: { x, y: 16, ox: 8, dir: 'up' } }); }
+    [9, 13, 17, 29, 33, 38, 51, 56, 61, 73, 78, 82, 94, 114].forEach(x => me.put('tree', x, 15)); [5, 12, 20, 27, 35, 41, 48, 54, 61, 69, 76, 84, 91, 97, 104, 112].forEach(x => me.put('lamp', x, 9));
     [11, 30, 35, 53, 58, 75, 79].forEach(x => { me.put('bench', x, 15, 2); me.spot(x, 15, 'down', { sit: true }); me.spot(x + 1, 15, 'down', { sit: true }); });
-    me.table(31, 9); [23, 38, 51, 59, 67].forEach(x => me.put('bush', x, 7));
+    me.table(31, 9); [23, 38, 51, 59, 67, 95, 109].forEach(x => me.put('bush', x, 7));
+    me.put('board', 41, 7); me.bay = [106, 15, 4, 1]; me.block(...me.bay); // where the police car stands
     me.cars = []; // filled by city.js
     me.lights = [[5, 15], [27, 8], [45, 8], [62, 8], [85, 15]];
     me.baked = sheet(me.w * T, me.h * T, p => {
       p('#26272a', 42 * T + 8, 12 * T - 1, 5 * T, 2); for (let y = 10 * T + 3; y < 14 * T - 4; y += 10) p('#cfcabb', 43 * T, y, 4 * T, 5);
-      for (const x of [5, 85]) { p('#2b2b26', x * T - 3, 17 * T + 1, 38, 15); p('#4a483f', x * T - 2, 17 * T + 2, 36, 13); } p('#5a5140', 44 * T - 4, 17 * T, 40, 16);
+      for (const x of [5, 85, 99]) { p('#2b2b26', x * T - 3, 17 * T + 1, 38, 15); p('#4a483f', x * T - 2, 17 * T + 2, 36, 13); }
+      p('#cfcabb', 105 * T + 4, 14 * T + 8, 2, 30); p('#cfcabb', 110 * T + 10, 14 * T + 8, 2, 30); p('#cfcabb', 105 * T + 4, 16 * T + 6, 88, 2); for (let x = 106 * T; x < 110 * T; x += 12) p('#4f6fc0', x + 2, 14 * T + 4, 7, 2); p('#5a5140', 44 * T - 4, 17 * T, 40, 16);
       for (const x of [44 * T - 11, 46 * T + 4]) { p(LINE, x, 16 * T - 2, 7, 34); p('#8b8473', x + 1, 16 * T - 1, 5, 32); p('#a59d8a', x, 16 * T - 3, 7, 3); }
     });
     return me;
@@ -195,16 +225,33 @@ const BUILD = {
     [[9, 7], [26, 8], [24, 17], [32, 14], [14, 8]].forEach(([x, y]) => me.put('bush', x, y)); [[16, 8], [21, 8], [16, 15], [21, 15], [28, 13]].forEach(([x, y]) => me.put('lamp', x, y));
     [[13, 11], [23, 11], [5, 9], [15, 17], [27, 16]].forEach(([x, y]) => { me.put('bench', x, y, 2); me.spot(x, y, 'down', { sit: true }); me.spot(x + 1, y, 'down', { sit: true }); });
     me.spot(19, 13, 'up', { ox: -8 }); me.spot(14, 16, 'left');
+    me.doors.push({ to: 'cemetery', side: 'bottom', x: 18, y: 22, w: 2, h: 1, in: { x: 18, y: 21, ox: 8, dir: 'up' } }); me.open(18, 22, 2, 1);
     me.lights = [[16, 8], [21, 8], [16, 15], [21, 15], [28, 13], [19, 3]];
     me.baked = sheet(me.w * T, me.h * T, (p, g) => {
       const roll = dice(19), W = 36 * T, H = 22 * T; // the grass itself is the town's
-      const hedge = (x, y, w, h) => { p(LINE, x, y, w, h); p('#2f4a20', x + 1, y + 1, w - 2, h - 2); for (let i = 0; i < w * h / 26; i++) p(i % 3 ? '#446b2b' : '#5d8f38', x + 1 + (roll() * (w - 4) | 0), y + 1 + (roll() * (h - 4) | 0), 3, 2); }; hedge(T, T, 17 * T - 6, 10); hedge(20 * T + 6, T, 17 * T - 6, 10); hedge(T, T, 9, H); hedge(W + 7, T, 9, H); hedge(T, H + 6, W, 10);
+      const hedge = (x, y, w, h) => { p(LINE, x, y, w, h); p('#2f4a20', x + 1, y + 1, w - 2, h - 2); for (let i = 0; i < w * h / 26; i++) p(i % 3 ? '#446b2b' : '#5d8f38', x + 1 + (roll() * (w - 4) | 0), y + 1 + (roll() * (h - 4) | 0), 3, 2); }; hedge(T, T, 17 * T - 6, 10); hedge(20 * T + 6, T, 17 * T - 6, 10); hedge(T, T, 9, H); hedge(W + 7, T, 9, H); hedge(T, H + 6, 17 * T - 6, 10); hedge(20 * T + 6, H + 6, 17 * T - 6, 10);
       const blob = (c, x, y, a, b) => { for (let j = -b; j <= b; j += 2) { const n = Math.sqrt(1 - j * j / b / b) * a & ~1; p(c, x - n, y + j, n * 2, 2); } };
-      const path = (c, o) => { blob(c, cx, cy, 76 + o, 62 + o); p(c, 18 * T - 4 - o, T, 40 + 2 * o, 8 * T); p(c, cx, cy - 14 - o, 15 * T, 28 + 2 * o); p(c, cx - 14 - o, cy, 28 + 2 * o, 9 * T); }; path('#3a3527', 3); path('#5a5140', 0);
+      const path = (c, o) => { blob(c, cx, cy, 76 + o, 62 + o); p(c, 18 * T - 4 - o, T, 40 + 2 * o, 8 * T); p(c, cx, cy - 14 - o, 15 * T, 28 + 2 * o); p(c, cx - 14 - o, cy, 28 + 2 * o, 9 * T); }; path('#3a3527', 3); path('#5a5140', 0); p('#3a3527', 18 * T - 7, 20 * T, 46, 4 * T); p('#5a5140', 18 * T - 4, 20 * T, 40, 4 * T); // on to the cemetery
       for (let i = 0; i < 900; i++) { const x = T + (roll() * W | 0), y = T + (roll() * H | 0), d = Math.hypot((x - cx) / 74, (y - cy) / 60) < 1 || (Math.abs(y - cy) < 12 && x > cx && x < cx + 14 * T) || (Math.abs(x - cx) < 12 && y > cy && y < cy + 8 * T); if (d) p(i % 2 ? '#675d4a' : '#4f4738', x, y, 2, 1); }
       blob('#1f2b18', me.pond.x, me.pond.y, me.pond.a + 5, me.pond.b + 5); blob('#6b6350', me.pond.x, me.pond.y, me.pond.a + 2, me.pond.b + 2); blob('#27505f', me.pond.x, me.pond.y, me.pond.a - 2, me.pond.b - 2); blob('#2f5f70', me.pond.x - 8, me.pond.y - 6, me.pond.a - 22, me.pond.b - 16);
       [[-50, 14], [38, 20], [44, -14]].forEach(([a, b]) => { p('#446b2b', me.pond.x + a, me.pond.y + b, 9, 5); p('#e0699f', me.pond.x + a + 3, me.pond.y + b - 1, 3, 3); });
       for (let i = 0; i < 70; i++) { const x = 2 * T + (roll() * (W - 32) | 0), y = 2 * T + (roll() * (H - 32) | 0); if (Math.hypot((x - me.pond.x) / 92, (y - me.pond.y) / 54) > 1 && Math.hypot((x - cx) / 84, (y - cy) / 70) > 1 && Math.abs(x - cx) > 26 && Math.abs(y - cy) > 24) { p('#446b2b', x, y + 1, 1, 3); p(['#e0699f', '#f3e2b8', '#9b78dc', '#e8a93a'][i % 4], x - 1, y - 1, 3, 2); } }
+    });
+    return me;
+  },
+  cemetery() { // below the park: two rows of plots, and a wall for the names of those who died longer ago
+    const me = shell('cemetery', 14, 8), W = 14 * T, H = 8 * T; me.outdoor = true; me.open(2, 2, 12, 6);
+    me.doors.push({ to: 'park', side: 'top', x: 7, y: 1, w: 2, h: 1, in: { x: 7, y: 2, ox: 8, dir: 'down' } }); me.open(7, 1, 2, 1);
+    me.plots = []; for (const y of [3, 6]) for (const x of [2, 4, 6, 9, 11, 13]) { me.spot(x, y + 1, 'up', { act: 'grave', n: me.plots.length }); me.plots.push({ x, y }); me.block(x, y, 1, 1); }
+    me.put('memorial', 7, 7, 2, 1); me.spot(7, 6, 'down', { act: 'memorial', ox: 8 });
+    me.lights = [[7, 5]];
+    me.baked = sheet(me.w * T, me.h * T, p => {
+      const roll = dice(41), rail = (x, y, w, h) => { p(LINE, x, y, w, h); if (w > h) { p('#4a4d4f', x, y + 1, w, 1); for (let i = x; i < x + w; i += 6) { p(LINE, i, y - 5, 2, 8); p('#6f7476', i, y - 6, 2, 2); } } else for (let j = y; j < y + h; j += 8) p('#6f7476', x, j, w, 2); };
+      p('#3a3527', 7 * T - 7, T, 46, 7 * T); p('#5a5140', 7 * T - 4, T, 40, 7 * T); p('#3a3527', 2 * T - 2, 5 * T - 3, 12 * T + 4, 22); p('#5a5140', 2 * T, 5 * T, 12 * T, 16);
+      for (let i = 0; i < 160; i++) { const x = 2 * T + (roll() * 12 * T | 0), y = 5 * T + (roll() * 15 | 0); p(i % 2 ? '#675d4a' : '#4f4738', x, y, 2, 1); }
+      for (const q of me.plots) { p('#3b2f22', q.x * T + 1, q.y * T + 9, 14, 9); p('#4a3b2b', q.x * T + 2, q.y * T + 10, 12, 6); p('#5a4936', q.x * T + 4, q.y * T + 11, 5, 1); }
+      rail(T + 2, T + 6, 6 * T - 4, 3); rail(9 * T + 2, T + 6, 6 * T - 4, 3); rail(T + 2, H + T + 4, W - 4, 3); rail(T + 2, T + 6, 3, H); rail(W + T - 5, T + 6, 3, H);
+      for (let i = 0; i < 26; i++) { const x = 2 * T + (roll() * (W - 40) | 0), y = 2 * T + (roll() * (H - 30) | 0); if (Math.abs(x - 8 * T) > 30 && Math.abs(y - 5 * T - 8) > 14 && !me.solid[(y / T | 0) * me.w + (x / T | 0)]) { p('#446b2b', x, y + 1, 1, 3); p(['#f3e2b8', '#9b78dc', '#e0699f'][i % 3], x - 1, y - 1, 3, 2); } }
     });
     return me;
   },

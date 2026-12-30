@@ -13,6 +13,15 @@ cp Resources/* "$APP/Contents/Resources/"
 [[ -f Voices/model.int8.onnx ]] || ./get-voices.sh || echo "No natural voices in this build"
 if [[ -f Voices/model.int8.onnx ]]; then
   mkdir -p "$APP/Contents/Helpers"; ditto Voices "$APP/Contents/Resources/Voices"; rm "$APP/Contents/Resources/Voices/lib/c-api.h"; cp Voice/NOTICE.txt "$APP/Contents/Resources/Voices/"
+  # The app uses 25 of the 54 voices in the file. The others are blanked in the app's copy, which makes the installer smaller.
+  python3 -I - "$APP/Contents/Resources/Voices/voices.bin" "$(sed -n 's/.*static let cast: \[Int32\] = \[\(.*\)\]/\1/p' Sources/Speaker.swift)" <<'P' || echo "Kept all voices"
+import sys
+path, keep, size = sys.argv[1], {int(v) for v in sys.argv[2].split(',')}, 510 * 256 * 4
+data = bytearray(open(path, 'rb').read()); assert len(keep) > 20 and len(data) == 54 * size
+for n in range(54):
+    if n not in keep: data[n * size:(n + 1) * size] = bytes(size)
+open(path, 'wb').write(data)
+P
   swiftc -O -target arm64-apple-macosx13.0 Voice/*.swift -import-objc-header Voices/lib/c-api.h -L Voices/lib -lsherpa-onnx-c-api -Xlinker -rpath -Xlinker @executable_path/../Resources/Voices/lib -o "$APP/Contents/Helpers/AgentVoice"
   codesign --force --sign - "$APP/Contents/Resources/Voices/lib/"*.dylib "$APP/Contents/Helpers/AgentVoice" 2>/dev/null
 fi
@@ -36,8 +45,8 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>AgentOffice</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.3</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>2.6</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

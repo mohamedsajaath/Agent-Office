@@ -159,7 +159,7 @@ function skyOpen(s, holes) {
   if (f.dark > .15) {
     const k = f.dark; ctx.globalCompositeOperation = 'lighter'; townLights(k); ctx.imageSmoothingEnabled = true;
     const glow = (a, b, r, n) => { if (a + r > x && a - r < x1 && b + r > y && b - r < y1) skyGlow(a, b, r, n); };
-    for (const id of ['street', 'park']) { const p = place(id), [ox, oy] = townOff[id]; for (const [i, j] of p.lights) glow((ox + i + .5) * T, (oy + j + .5) * T, 84, k); for (const i of p.items) if (i.kind === 'lamp') { glow((ox + i.x + .5) * T, (oy + i.y + 1) * T - 58, 36, Math.min(1, k * 2)); glow((ox + i.x + .5) * T, (oy + i.y + 1) * T - 4, 60, k); } }
+    for (const id of ['street', 'park', 'cemetery']) { const p = place(id), [ox, oy] = townOff[id]; for (const [i, j] of p.lights) glow((ox + i + .5) * T, (oy + j + .5) * T, 84, k); for (const i of p.items) if (i.kind === 'lamp') { glow((ox + i.x + .5) * T, (oy + i.y + 1) * T - 58, 36, Math.min(1, k * 2)); glow((ox + i.x + .5) * T, (oy + i.y + 1) * T - 4, 60, k); } }
     for (const [a, b, c, d] of holes) for (const q of [.2, .5, .8]) glow(a + c * q, b > 200 ? b + 6 : b + d - 4, 70, k * .8); // light from the windows
     for (const c of place('street').cars) glow(c.x + Math.cos(c.h) * 50, c.gy + Math.sin(c.h) * 42, 34, k);
     for (const [a, b] of city.lamps) { glow(a, b - 42, 36, Math.min(1, k * 2)); glow(a, b, 60, k); }

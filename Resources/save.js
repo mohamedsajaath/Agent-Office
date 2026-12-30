@@ -6,6 +6,9 @@ const blankSave = () => ({
   v: 1, coins: 0, done: 0, today: { day: '', done: 0 }, trophies: {}, week: { key: '', by: {} }, best: null, badges: {}, ducks: [], owned: [], desk: [],
   look: { ...LOOK0 }, hat: '', names: {}, cat: { name: 'Pixel', colour: 'ginger', adopted: false }, dog: { name: 'Biscuit' }, birthday: '',
   light: 'auto', day: 'auto', rain: false, sound: false, voices: true, coffees: 0, wins: 0, best_bugs: 0, places: [], cool: { day: '', mins: 0, last: 0, hot: false },
+  sites: '', storm: '', // the builders' work and what a disaster damaged, each as one piece of text (sites.js, storm.js)
+  town: '', // the townspeople, as one piece of text (see folk.js)
+  jail: {}, jailWhy: {}, jailPause: false, // agent id -> when it gets out (ms), and why it is in
 });
 const S = blankSave();
 

@@ -12,7 +12,7 @@ function callMeeting(who) {
   let i = 0; for (const b of [...bots.values()].sort((a, b) => (a.kind === 'sub') - (b.kind === 'sub') || a.project.localeCompare(b.project))) if (!b.leaving && meetAsked(b)) meetSend(b, i++ * .12);
   meetButton();
 }
-const meetAsked = b => { const a = data.agents.find(a => a.id === b.id); return !!a && meetWants(life.all.who, a); };
+const meetAsked = b => { const a = data.agents.find(a => a.id === b.id); return !!a && !b.jail && meetWants(life.all.who, a); };
 // Sends one agent to a free chair, or to stand at the back
 function meetSend(b, wait = 0, instant) {
   const m = life.all, all = meetSeats(), used = new Set(m.seats.values()); let n = m.seats.get(b.id);

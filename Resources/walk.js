@@ -7,7 +7,7 @@ let here = null;        // the place on screen
 let fade = null;        // { to, desk, t, done }: the short dark moment while a place loads
 let learned = false;    // hides the first hint once you have walked
 const held = new Set(), tapped = new Set(), WAY = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-const DO = { coffee: 'pick up a coffee', portrait: 'look at the portrait', water: 'get some water', soda: 'get a drink', play: 'play', run: 'run', lift: 'lift weights', box: 'box', stretch: 'stretch', desk: 'sit at your desk', boss: 'call a meeting', library: 'look through your projects', hr: 'talk to HR' };
+const DO = { coffee: 'pick up a coffee', portrait: 'look at the portrait', water: 'get some water', soda: 'get a drink', play: 'play', run: 'run', lift: 'lift weights', box: 'box', stretch: 'stretch', desk: 'sit at your desk', boss: 'call a meeting', library: 'look through your projects', hr: 'talk to HR', police: 'make a complaint', visit: 'visit the prisoner', grave: 'read the stone', memorial: 'read the names' };
 
 const solidAt = (x, y) => { // also looks through a doorway into the next place
   const i = Math.floor(x / T), j = Math.floor(y / T); if (inside(here, i, j)) return !!here.solid[j * here.w + i];
@@ -48,7 +48,7 @@ function use(n) {
 const drinks = s => ['coffee', 'water', 'soda'].includes(s.act);
 function settle(s) { // take a spot you have reached
   Object.assign(you, px(s)); you.path = []; you.dir = s.dir || you.dir;
-  if (playUse(s)) return; if (s.act === 'library') { you.goal = null; return openLibrary(); } if (s.act === 'hr') { you.goal = null; return openHR(); }
+  if (playUse(s)) return; if (s.act === 'library') { you.goal = null; return openLibrary(); } if (s.act === 'hr') { you.goal = null; return openHR(); } if (s.act === 'police') { you.goal = null; return openPolice(); } if (s.act === 'visit') { you.goal = null; return jailVisit(s.cell); } if (s.act === 'grave') { you.goal = null; return folkGrave(s.n); } if (s.act === 'memorial') { you.goal = null; return openTown('wall'); }
   if (drinks(s)) { you.cup = now + 120; you.goal = null; return; }
   you.goal = s; you.seated = !!(s.sit || s.tuck); you.home = !!s.home; if (you.seated && !s.home) hook('sfx', 'chair'); if (s.act === 'boss' && !life.all) callMeeting();
 }

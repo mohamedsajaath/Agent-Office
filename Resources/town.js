@@ -1,20 +1,21 @@
 'use strict';
 // One continuous map. Every place keeps its own tiles; this file says where each one stands in the town, and draws the ground between them.
 // Offsets are in tiles, counted from the street, which never moves. The office grows upwards and sideways from its front door.
-const STREET_DOOR = 44, WINGS = ['meeting', 'games'], TOWN = ['office', 'meeting', 'hr', 'games', 'street', 'cafe', 'park', 'gym'];
+const STREET_DOOR = 44, WINGS = ['meeting', 'games'], TOWN = ['office', 'meeting', 'hr', 'games', 'street', 'cafe', 'park', 'gym', 'police', 'cemetery'];
 const joined = id => id !== 'roof'; // the roof is upstairs, so it has a view of its own
 let townOff = {}, townFor = null, townDecor = new Map(), townHouses = [], townBlocks = [];
 function townPlan() {
   if (townFor === world && world) return townOff;
   const side = world.doors.find(d => d.to === 'meeting').y, ox = STREET_DOOR - world.door, oy = 7 - (world.by + world.BH), wing = id => oy + side - place(id).doors.find(d => d.to === 'office').y;
   townFor = world; townDecor = new Map();
-  townOff = { street: [0, 0], office: [ox, oy], meeting: [ox + 1 - (1 + place('meeting').BW), wing('meeting')], games: [ox + world.BW, wing('games')], park: [26, 17], cafe: [-6, 17], gym: [70, 17] };
+  townOff = { street: [0, 0], office: [ox, oy], meeting: [ox + 1 - (1 + place('meeting').BW), wing('meeting')], games: [ox + world.BW, wing('games')], park: [26, 17], cafe: [-6, 17], gym: [70, 17], police: [95, 17], cemetery: [37, 39] };
   { const [mx, my] = townOff.meeting, m = place('meeting'), h = place('hr'); townOff.hr = [mx - h.BW, my + m.doors.find(d => d.to === 'hr').y - h.doors.find(d => d.to === 'meeting').y]; } // behind the meeting room
   const rect = id => { const p = place(id), [x, y] = townOff[id]; return [x + p.bx, y + p.by, p.BW, p.BH]; };
   townBlocks = TOWN.filter(id => id !== 'street').map(rect); townHouses = [];
   const add = (x, y, k) => { townHouses.push({ x, y, k: Math.abs(k) % 3 }); townBlocks.push([x, y, 10, 8]); };
   const left = rect('hr')[0], right = rect('games')[0] + rect('games')[2];
-  for (let i = 0; i < 2; i++) { add(left - 13 - i * 13, -1, i); add(right + 3 + i * 13, -1, i + 1); add(-18 - i * 13, 19, i + 2); add(96 + i * 13, 19, i); }
+  for (let i = 0; i < 2; i++) { add(left - 13 - i * 13, -1, i); add(Math.max(right + 3, STREET_E + 6) + i * 13, -1, i + 1); } // the first four are where the agents live
+  for (let i = 0; i < 2; i++) add(-18 - i * 13, 19, i + 2);
   return townOff;
 }
 /** How far to move something so that it is measured from another place, in map pixels. */

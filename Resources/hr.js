@@ -6,7 +6,7 @@ const hrOpen = () => $('hr').open, hrWaiting = () => (hrData?.notes || []).filte
 /** News from the app. New notes are carried in by the agent itself, if it is still here. */
 function hrNews(json) {
   const next = JSON.parse(json), known = new Set((hrData?.notes || []).map(n => n.id)), first = !hrData; hrData = next;
-  if (!first) for (const n of next.notes) if (!known.has(n.id) && !n.done) { const b = bots.get(n.agent); if (b && !b.leaving && !b.meet && !life.all && b.mode !== 'waiting' && !calm.matches && !hidden) hrQueue.push(n); else hrTell(n); }
+  if (!first) for (const n of next.notes) if (!known.has(n.id) && !n.done) { const b = bots.get(n.agent); if (b && !b.leaving && !b.meet && !b.jail && !life.all && b.mode !== 'waiting' && !calm.matches && !hidden) hrQueue.push(n); else hrTell(n); }
   const w = hrWaiting().length; $('hrbtn').textContent = w ? `HR (${w})` : 'HR'; $('hrbtn').classList.toggle('on', w > 0); if (hrOpen()) drawHR();
 }
 function hrTell(n) { // HR to you, wherever you are
@@ -16,7 +16,7 @@ function hrTell(n) { // HR to you, wherever you are
 function hrStep() {
   if (hrQueue.length && ![...bots.values()].some(b => b.hr)) {
     const n = hrQueue.shift(), b = bots.get(n.agent), s = place('hr').spots.find(s => s.act === 'hr' && s.visitor);
-    if (!b || b.leaving || b.meet || life.all) hrTell(n); else { b.hr = n; b.hrBy = now + 45; b.desk = -1; b.nap = b.bell = 0; b.meet = now + 60; b.rush = true; travel(b, 'hr', s); }
+    if (!b || b.leaving || b.meet || b.jail || life.all) hrTell(n); else { b.hr = n; b.hrBy = now + 45; b.desk = -1; b.nap = b.bell = 0; b.meet = now + 60; b.rush = true; travel(b, 'hr', s); }
   }
   for (const b of bots.values()) if (b.hr) {
     if (b.place === 'hr' && lifeStill(b)) { const n = b.hr; b.hr = null; b.meet = now + 9; say(b, n.text, 6); const p = hrPerson(); p.say = { text: 'I will tell the boss right away.', from: now + 4, until: now + 8 }; hrTell(n); }

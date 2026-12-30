@@ -16,26 +16,28 @@ function setMood(b, kind, secs) { b.mood = { kind, until: now + secs }; }
 /** A speech bubble over a person or a pet. */
 function say(b, text, secs = 3) { b.say = { text, until: now + secs, from: now }; hook('speak', b, text); }
 const lifeSame = (g, s) => g && g.x === s.x && g.y === s.y && (g.ox || 0) === (s.ox || 0);
-const lifeTaken = (s, at) => lifeBots(o => o.goal).some(o => (o.trip ? o.trip.to : o.place) === at && lifeSame(o.trip ? o.trip.goal : o.goal, s)) || (you.place === at && lifeSame(you.goal, s));
+const lifeTaken = (s, at) => lifeBots(o => o.goal).some(o => (o.trip ? o.trip.to : o.place) === at && lifeSame(o.trip ? o.trip.goal : o.goal, s)) || (you.place === at && lifeSame(you.goal, s)) || !!hook('folkTaken', s, at);
 
 // ---------- Coming and going ----------
 function lifeHire(b) {
   const d = lifeDoor(b); b.place = 'street'; b.x = d; b.y = HOME.in; b.hold = 'pack'; // out of the front door
 }
 // Everybody lives in one of the four houses on the pavement of the office. The doors are beyond the ends of the street's own tiles.
-const HOME = { in: 104, step: 122, walk: 8 * T + 14, houses: [0, 1, 4, 5] }; // map rows: inside the door, on the step, the pavement
+const HOME = { in: 104, step: 122, walk: 8 * T + 14, houses: [0, 1, 2, 3] }; // map rows: inside the door, on the step, the pavement
 const lifeHouse = b => HOME.houses[hash(b.id + 'home') % 4];
 function lifeDoor(b) { townPlan(); return townHouses[lifeHouse(b)].x * T + 80; }
-const lifeEnd = x => px({ x: x < 44 * T ? 2 : 86, y: 8 }); // the last tile of the street on that side
+const lifeEnd = x => px({ x: x < 44 * T ? 2 : STREET_E, y: 8 }); // the last tile of the street on that side
 /** The way back onto the street's tiles for somebody who is at the houses. */
-function lifeOutside(b) { return b.place === 'street' && (b.x < 2 * T || b.x > 88 * T) ? [...(b.y < HOME.walk ? [{ x: b.x, y: HOME.walk }] : []), lifeEnd(b.x)] : null; }
-function lifeFade(b) { if (b.aboard) return clamp((9 * T + 22 - b.y) / 8, 0, 1); return b.place === 'street' && b.y < HOME.step && (b.x < 2 * T || b.x > 88 * T) ? clamp((b.y - HOME.in) / 14, 0, 1) : 1; }
+function lifeOutside(b) { return b.place === 'street' && (b.x < 2 * T || b.x > (STREET_E + 2) * T) ? [...(b.y < HOME.walk ? [{ x: b.x, y: HOME.walk }] : []), lifeEnd(b.x)] : null; }
+function lifeFade(b) { if (b.jail?.state === 'car') return 0; if (b.aboard) return clamp((9 * T + 22 - b.y) / 8, 0, 1); return b.place === 'street' && b.y < HOME.step && (b.x < 2 * T || b.x > (STREET_E + 2) * T) ? clamp((b.y - HOME.in) / 14, 0, 1) : 1; }
 function lifeWayHome(b) { const x = b.homeX = lifeDoor(b); b.path = [{ x, y: HOME.walk }, { x, y: HOME.step }, { x, y: HOME.in }]; }
 function lifeLeave(b) {
+  hook('jailGone', b);
   b.trip = null; b.path = []; b.homeX = undefined; b.aboard = false; b.waits = 0; b.ride = !calm.matches && !hidden && Math.random() < .5; b.meet = b.bell = b.nap = 0; b.mode = 'leaving'; b.hold = 'box'; b.mood = null; b.packing = true; b.pause = now + (b.place === 'office' ? 1.6 : 0);
   if (b.place === 'office') setMood(b, 'pack', 1.6);
 }
 function lifeArrive(b) {
+  if (b.town) return hook('folkArrive', b); if (b.cop) return hook('policeArrive', b); if (b.jail && !b.leaving) return hook('jailArrive', b);
   if (b.leaving) {
     if (b.aboard) { life.cab && life.cab.in.push(b.look.skin); if (S.sound && !hidden && you.place === 'street') sfx('door', 1); return void bots.delete(b.id); }
     if (b.ride && b.place === 'street' && b.homeX === undefined) { b.waits ||= now; return; } // at the kerb, looking out for the taxi
@@ -52,14 +54,14 @@ function lifeArrive(b) {
 }
 /** True when it sent the agent somewhere itself. */
 function lifeChoose(b, instant) {
-  if (hook('meetHolds', b, instant)) return true; if (b.goAt > now && !instant) return true; b.goAt = 0;
+  if (hook('jailHolds', b, instant) || hook('meetHolds', b, instant)) return true; if (b.goAt > now && !instant) return true; b.goAt = 0;
   b.meet = b.bell = b.nap = 0;
   if (b.mode !== 'idle' || instant) { if (instant) b.hold = ''; return false; }
   if (hot && !(b.cone > now) && Math.random() < LIFE.cone) {
     const s = VANSPOTS.find(s => !lifeTaken(s, 'street')); if (s) { b.desk = -1; b.next = now + 60; travel(b, 'street', s); return true; }
   }
   if (Math.random() < LIFE.match) { // table tennis takes two
-    const ends = place('games').spots.filter(s => s.act === 'play' && s.y === 10), mate = lifeBots(o => o !== b && o.mode === 'idle' && lifeStill(o) && !o.meet && !o.bell && !(o.mood?.until > now))[0];
+    const ends = place('games').spots.filter(s => s.act === 'play' && s.y === 10), mate = lifeBots(o => o !== b && o.mode === 'idle' && lifeStill(o) && !o.meet && !o.jail && !o.bell && !(o.mood?.until > now))[0];
     if (mate && ends.length === 2 && !ends.some(s => lifeTaken(s, 'games'))) {
       [b, mate].forEach((o, i) => { o.desk = -1; o.nap = 0; o.next = now + lifeRand(45, 70); travel(o, 'games', ends[i]); }); return true;
     }
@@ -104,7 +106,7 @@ function countDone() {
 }
 function finished(a, b) {
   countDone(); S.trophies[a.project] = (S.trophies[a.project] || 0) + 1; earn(3, `${a.name} finished`);
-  if (!b || b.mode !== 'idle' || !world.bell || life.all) return;
+  if (!b || b.mode !== 'idle' || !world.bell || life.all || b.jail) return;
   b.meet = b.nap = 0; b.next = now + 90; b.desk = -1; b.bell = 1; travel(b, 'office', world.bell); // rings when it gets there
 }
 function ringBell(b) {
@@ -118,14 +120,14 @@ function lifeStep(dt) {
   const costume = typeof specialDay === 'function' ? { halloween: 'witch', birthday: 'party', newyear: 'party' }[specialDay()] || '' : '';
   for (const b of bots.values()) {
     b.hat = costume;
-    if (b.leaving && b.packing && now >= b.pause) { b.packing = false; travel(b, 'street', b.ride ? cabSpot(b) : { x: lifeDoor(b) < 0 ? 2 : 86, y: 8, dir: 'up' }); }
+    if (b.leaving && b.packing && now >= b.pause) { b.packing = false; travel(b, 'street', b.ride ? cabSpot(b) : { x: lifeDoor(b) < 0 ? 2 : STREET_E, y: 8, dir: 'up' }); }
     else if (b.leaving && b.homeX !== undefined && b.homeX !== lifeDoor(b)) lifeWayHome(b); // the office grew and the houses moved
     else if (b.leaving && b.trip?.next === 'street' && b.path.length === 2 && !b.waved) { b.waved = true; b.pause = now + 1.2; setMood(b, 'wave', 1.2); say(b, 'Bye!', 1.2); }
     if (b.meet && now > b.meet) { b.meet = 0; if (b.mode === 'working') choose(b); }
   }
   for (const e of life.bits) { e.vy += 130 * dt; e.x += e.vx * dt; e.y += e.vy * dt; } if (life.bits.length) life.bits = life.bits.filter(e => e.until > now);
   while (life.lines.length && life.lines[0].at <= now) { const l = life.lines.shift(); if (bots.get(l.b.id) === l.b && lifeStill(l.b)) say(l.b, l.text, 3.6); }
-  hook('meetStep'); hook('hrStep');
+  hook('meetStep'); hook('hrStep'); hook('policeStep', dt);
   if (now > life.nextTalk && !life.all) { life.nextTalk = now + 4; gossip(); }
   if (now > life.nextMeet && !life.all) { life.nextMeet = now + (meeting() ? LIFE.meetEvery : 30); }
   cabStep(dt); heatDrama(dt); for (const p of pets) petStep(p, dt);
@@ -149,7 +151,7 @@ function lifeFacts() {
 }
 function gossip() {
   if (life.lines.length || !here || calm.matches) return;
-  const free = lifeBots(b => b.place === here.id && b.mode === 'idle' && lifeStill(b) && !b.nap && !(b.say?.until > now) && !b.goal?.pose);
+  const free = lifeBots(b => b.place === here.id && b.mode === 'idle' && lifeStill(b) && !b.nap && !b.jail && !(b.say?.until > now) && !b.goal?.pose);
   for (const a of free) for (const b of free) if (a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 62) {
     const facts = lifeFacts().filter(f => f[0] !== life.lastFact); if (!facts.length) return;
     const [line, answers] = facts[Math.random() * facts.length | 0]; life.lastFact = line; life.nextTalk = now + lifeRand(...LIFE.gossip);
@@ -173,7 +175,7 @@ const CAB = { x: 38 * T, lane: 11.6, seats: 3, spots: [37, 38, 39, 36] };
 function cabSpot(b) { const used = lifeBots(o => o !== b && o.leaving && o.ride).map(o => (o.trip ? o.trip.goal : o.goal)?.x), x = CAB.spots.find(x => !used.includes(x)) ?? CAB.spots[hash(b.id) % CAB.spots.length]; return { x, y: 9, dir: 'down' }; }
 function cabStep(dt) {
   const cars = place('street').cars, c = life.cab, all = lifeBots(b => b.leaving && b.ride && !b.aboard), ready = all.filter(b => b.waits && !b.path.length), drop = () => { const i = cars.indexOf(c.car); if (i >= 0) cars.splice(i, 1); life.cab = null; };
-  for (const b of ready) if (calm.matches || now - b.waits > 60) { b.ride = false; travel(b, 'street', { x: lifeDoor(b) < 0 ? 2 : 86, y: 8, dir: 'up' }); } // no taxi today: walk
+  for (const b of ready) if (calm.matches || now - b.waits > 60) { b.ride = false; travel(b, 'street', { x: lifeDoor(b) < 0 ? 2 : STREET_E, y: 8, dir: 'up' }); } // no taxi today: walk
   if (!c) { if (all.some(b => b.place === 'street') && !calm.matches) { const car = cityEnter('cab', true, CAB.x); if (car) life.cab = { car, state: 'coming', in: [], since: 0 }; } return; }
   if (c.state === 'going') { if (cityLeft(c.car, dt)) drop(); return; }
   if (c.state === 'coming' && levelCar(c.car) && Math.abs(c.car.gy - MAIN + LANE) < 3 && c.car.x <= CAB.x) { if (!all.length) c.state = 'going'; else { c.car.hold = true; c.state = 'here'; c.since = now; } }
@@ -299,11 +301,12 @@ function petAct(p) {
 }
 function lifeRebuilt() { // the building changed shape
   for (const p of pets) if (!p.place || p.place === 'office') { if (p === petCat && life.follow && you.place === 'office') Object.assign(p, { place: 'office', path: [], goal: null, up: false, x: you.x, y: you.y }); else petHome(p); }
-  life.bits = []; if (life.fire) { life.fire.path = []; life.fire.wait = 0; Object.assign(life.fire, px(fireSpots()[0])); }
+  hook('policeRebuilt'); life.bits = []; if (life.fire) { life.fire.path = []; life.fire.wait = 0; Object.assign(life.fire, px(fireSpots()[0])); }
 }
 
 // ---------- Poses ----------
 function lifePose(b) {
+  if (b.town) return b.hold ? { hold: b.hold } : null;
   const m = b.mood && b.mood.until > now ? b.mood.kind : '', s = calm.matches ? 0 : now, walking = b.path.length > 0 && !(b.pause > now);
   if (b.packing || m === 'pack') return { hold: 'box', dir: 'down' };
   if (m && !walking) {
@@ -373,8 +376,9 @@ function lifeBubble(x, y, text) {
 function lifeOver() {
   const f = clamp(cam.z * 6, 10, 14), zed = (x, y, k) => { for (let i = 0; i < 2; i++) { const t = calm.matches ? .4 + i * .3 : (now * .45 + k + i / 2) % 1; ctx.globalAlpha = Math.sin(t * Math.PI); ctx.font = `600 ${f * (.8 + t * .5)}px ${HEAD}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('z', toX(x + 8 + t * 7), toY(y - t * 13)); } ctx.globalAlpha = 1; };
   for (const p of pets) if (p.place === here.id) { if (p.pose === 'sleep' && !p.path.length) zed(p.x, p.y - 14 - (p.up ? 14 : 0), 0); if (p.say?.until > now) lifeBubble(toX(p.x), toY(p.y - 21 - (p.up ? 14 : 0)), p.say.text); }
-  for (const n of here.npcs || []) if (n.say?.from <= now && n.say.until > now) lifeBubble(toX(n.x), toY(n.y - 36), n.say.text);
+  for (const n of [...(here.npcs || []), ...(hook('policeFolk') || [])]) if (n.say && (n.say.from ?? 0) <= now && n.say.until > now) lifeBubble(toX(n.x), toY(n.y - 36), n.say.text);
   if (life.fire && here === world && life.fire.say?.until > now) lifeBubble(toX(life.fire.x), toY(life.fire.y - 36), life.fire.say.text);
+  hook('folkOver'); hook('protestOver'); hook('siteOver');
   for (const b of bots.values()) if (b.place === here.id) {
     if (b.nap && b.mode === 'idle' && lifeStill(b)) zed(b.x, b.y - 24, b.phase);
     if (b.say?.until > now) { const desk = b.desk >= 0 && !b.path.length, two = desk && cam.z >= 1.5 || b.id === selected || b.id === hover; lifeBubble(toX(b.x), toY(b.y - (desk ? 53 : b.seated ? 33 : 36)) - f * (two ? 2.75 : 1.65) - 2, b.say.text); }

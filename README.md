@@ -48,6 +48,29 @@ They come from two places. With "Let every Claude session write to HR" on, new s
 you switch it off) and may end a reply with a line such as "HR request: …". **Ask everyone now** sends the end of each Claude conversation to the smallest
 Claude model, which writes what that agent would tell you. The notes are kept in `hr.json` beside the save file.
 
+## Police
+
+The police station is at the east end of the main street; **Police** in the bar takes you to its front desk. Pick an agent, a complaint and a time, and a
+police car drives to the office, two officers arrest the agent and bring it to a cell. It gets out when the time is up, or when you let it out at the desk or on its card.
+Stand in front of a cell and press E to talk to a prisoner. Only the little person is locked up: the real work goes on, unless
+"Jail really pauses the agent" is on. Six can be in jail at once. The code is in `Resources/police.js`; the plan for the rest of the town is in `WORLD.md`.
+
+## Town
+
+About 40 townspeople live in the town, 60 at most. Each one lives at most ten real days: a child for two, old from day eight. Adults marry (a small wedding in the park),
+a couple has up to three children, and when somebody dies the family walks to the cemetery below the park, where a headstone is put up. Twelve stones stand there; older names
+go onto the wall. Time also passes while the app is closed. **Town** in the bar, the line under the counts and a click on a person open the town's book: how many people,
+born and died today, weddings, everybody with age, job and family, and the news. A board by the office door shows the people count.
+It is all rules in `Resources/folk.js`: no AI and no internet. Only the dozen people out for a walk are moved and drawn. `node Tests/folk.test.js` lives through 60 days.
+
+## Builders, protests and disasters
+
+- **Builders** (`Resources/sites.js`): when the town is nearly full, builders fence off an empty lot and put up a home in about two real hours. Each home makes room for five more people, up to 12 homes and 120 people.
+- **Protests** (`Resources/protest.js`): townspeople gather at the office door with signs when a plan limit is above 90%, the Mac is too hot, an agent has waited for you for more than 15 minutes, or somebody has been in jail for more than 20 minutes. It ends when the cause is gone, when you talk to them, or after 12 minutes.
+- **Disasters** (`Resources/storm.js`): **Disasters** in the bar starts a storm, flood, earthquake or fire. Each lasts a minute, damages 3 to 8 buildings, and repair crews mend them in 5 to 15 minutes. Nobody dies unless "Disasters can kill" is switched on. It is a game only: nothing on the Mac is touched.
+
+Tests: `node Tests/sites.test.js`, `node Tests/protest.test.js`, `node Tests/storm.test.js`.
+
 ## Pausing
 
 **Pause** stops one agent or all of them where they are, the way Control-Z does in a terminal. It can also do that at a leave time or when the plan

@@ -1,7 +1,7 @@
 'use strict';
 // The city around the office: its roads, buildings and traffic, and the roofs that close when you step outside.
 // The ground is drawn once in squares and kept only while it is near the window, so a big city costs little memory.
-const ROOFED = { office: 'office', meeting: 'office', hr: 'office', games: 'office', cafe: 'cafe', gym: 'gym' };
+const ROOFED = { office: 'office', meeting: 'office', hr: 'office', games: 'office', cafe: 'cafe', gym: 'gym', police: 'police' };
 const LANE = T, ROADW = 4 * T, MAIN = 12 * T; // a lane is one tile from the middle; the main street's middle is at y 12
 let city = null;
 
@@ -33,7 +33,7 @@ function cityLane(pts) {
 function cityPlan() {
   townPlan(); if (city && city.world === world) return city;
   const old = city, near = townHouses, px_ = ([x, y, r]) => ({ x: x * T, y: y * T, r: (r || 0) * T });
-  const wx = near[4].x - 6, ex = near[5].x + 16, x0 = wx - 44, x5 = ex + 44, s1 = 23, s2 = 67, S = 48, N = Math.min(-22, ...townBlocks.map(b => b[1])) - 7, B = 11;
+  const wx = near[2].x - 6, ex = near[3].x + 16, x0 = wx - 44, x5 = ex + 44, s1 = 23, s2 = 67, S = 48, N = Math.min(-22, ...townBlocks.map(b => b[1])) - 7, B = 11;
   const node = { a: [x0, N, B], b: [wx, N], c: [ex, N], d: [x5, N, B], e: [x0, 26], f: [wx, 12], g: [s1, 12], h: [s2, 12], i: [ex, 12], j: [x5, -4], k: [x0, S, B], l: [wx, S], m: [s1, S], n: [s2, S], o: [ex, S], p: [x5, S, B] };
   const mid = (wx + ex) / 2, bend = { bc: [[wx + 26, N, 9], [mid - 22, N - 9, 9], [mid + 14, N - 9, 9], [mid + 42, N, 9]], ef: [[x0 + 14, 26, 9], [wx - 14, 12, 9]], ij: [[ex + 14, 12, 9], [x5 - 14, -4, 9]], mn: [[s1 + 9, S, 6], [s1 + 17, S + 6, 6], [s2 - 17, S + 6, 6], [s2 - 9, S, 6]], ab: [[x0 + 16, N, 7], [x0 + 24, N + 5, 7], [wx - 14, N + 5, 7], [wx - 7, N, 7]] };
   const way = names => { const out = [], n = names.length; for (let i = 0; i < n; i++) { const a = names[i], b = names[(i + 1) % n]; out.push(px_(node[a])); const f = bend[a + b], r = bend[b + a]; for (const q of f || (r ? [...r].reverse() : [])) out.push(px_(q)); } return out; };
@@ -48,6 +48,7 @@ function cityPlan() {
     // arms of each junction: north, east, south, west
     joints: [[wx, N, 'nesw'], [ex, N, 'esw'], [x0, 26, 'nesw'], [wx, 12, 'nesw'], [s1, 12, 'esw'], [s2, 12, 'esw'], [ex, 12, 'nesw'], [x5, -4, 'nesw'], [wx, S, 'new'], [s1, S, 'new'], [s2, S, 'new'], [ex, S, 'nesw']] };
   city.loops = ['bcif', 'fiol', 'fgml', 'ghnm', 'hion', 'hgmn', 'akpd', 'abfe', 'ijpo'].map(w => cityTrace(cityLane(way((w === 'akpd' ? 'aeklmnopjdcb' : w).split(''))), true, 4));
+  city.beat = city.loops.push(cityTrace([[STREET_E - 4, 11], [34, 11], [34, 13], [STREET_E - 4, 13]].map(([x, y]) => ({ x: x * T, y: y * T, r: T })), true, 4)) - 1; // the police car's own way: up and down the main street
   // Neighbours: houses, flats and shops along the roads, wherever there is room
   const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (cells.has(cell(i, j))) return false; return townBlocks.every(([l, t, a, b]) => x > l + a || x + w < l || y > t + b || y + h < t); };
   for (let y = N - 22; y < S + 24; y += 2) for (let x = x0 - 24; x < x5 + 20; x += 3) {
@@ -55,7 +56,7 @@ function cityPlan() {
     let close = false; for (let i = x; i < x + w && !close; i += 2) for (let d = 1; d < 5 && !close; d++) close = cells.has(cell(i, y + h + d)) || cells.has(cell(i, y - d)); for (let j = y; j < y + h && !close; j += 2) for (let d = 1; d < 5 && !close; d++) close = cells.has(cell(x - d, j)) || cells.has(cell(x + w + d, j));
     if (close) { city.lots.push({ x: x * T, y: y * T, n }); townBlocks.push([x, y, w, h]); }
   }
-  for (const r of roads.slice(1)) for (let i = 14, side = 1; i < r.line.length - 6; i += 22, side = -side) { const q = r.line[i], x = q.x - Math.sin(q.h) * 46 * side, y = q.y + Math.cos(q.h) * 46 * side; if (y > 6 * T && y < 19 * T || y < (N - 24) * T || y > (S + 26) * T || city.joints.some(([a, b]) => Math.abs(a * T - x) < 60 && Math.abs(b * T - y) < 60)) continue; city.lamps.push([x, y]); }
+  for (const r of roads.slice(1)) for (let i = 14, side = 1; i < r.line.length - 6; i += 22, side = -side) { const q = r.line[i], x = q.x - Math.sin(q.h) * 46 * side, y = q.y + Math.cos(q.h) * 46 * side; if (y > 6 * T && y < 19 * T || y < (N - 24) * T || y > (S + 26) * T || city.joints.some(([a, b]) => Math.abs(a * T - x) < 60 && Math.abs(b * T - y) < 60) || (x > 36 * T && x < 54 * T && y > 38 * T && y < 50 * T)) continue; city.lamps.push([x, y]); }
   cityTiles.clear(); townDecor.clear();
   // Traffic: everybody keeps going from where they were if the office only grew
   const cars = place('street').cars;
@@ -119,12 +120,12 @@ function drive(h, every, people) {
 const mixHex = (c, k) => '#' + [1, 3, 5].map(i => clamp(Math.round(parseInt(c.slice(i, i + 2), 16) * k), 0, 255).toString(16).padStart(2, '0')).join('');
 const CARKINDS = [['sedan', '#a93a31'], ['suv', '#2f3338'], ['hatch', '#9d998d'], ['sedan', '#5f6970'], ['pickup', '#35587f'], ['hatch', '#c08a2e'], ['suv', '#a5a196'], ['sedan', '#23415f'], ['truck', '#8d897e'], ['hatch', '#4c6b4e'], ['suv', '#6d2f38']];
 const CARSHAPE = { // length, width, body top, cabin from-to along the car (rear is negative), roof height
-  sedan: [56, 23, 8, -17, 12, 14], hatch: [48, 22, 8, -20, 10, 15], suv: [54, 24, 9, -23, 11, 18], pickup: [60, 24, 9, -4, 14, 17], truck: [66, 26, 9, 16, 30, 19], cab: [56, 23, 8, -17, 12, 14], van: [64, 26, 9, 12, 29, 19],
+  sedan: [56, 23, 8, -17, 12, 14], hatch: [48, 22, 8, -20, 10, 15], suv: [54, 24, 9, -23, 11, 18], pickup: [60, 24, 9, -4, 14, 17], truck: [66, 26, 9, 16, 30, 19], cab: [56, 23, 8, -17, 12, 14], police: [56, 23, 8, -17, 12, 14], van: [64, 26, 9, 12, 29, 19],
 };
 const carArts = new Map();
 function carArt(k, h) {
   const step = ((Math.round(h / Math.PI * 24) % 48) + 48) % 48, key = k + '|' + step; let c = carArts.get(key); if (c) return c;
-  const [kind, paint] = k === 'cab' ? ['cab', '#e9b72c'] : k === 'van' ? ['van', '#b9b09e'] : CARKINDS[k], [L, W, top, c0, c1, roof] = CARSHAPE[kind], a = step * Math.PI / 24, S = 84;
+  const [kind, paint] = k === 'cab' ? ['cab', '#e9b72c'] : k === 'van' ? ['van', '#b9b09e'] : k === 'police' ? ['police', '#dfe2e4'] : CARKINDS[k], [L, W, top, c0, c1, roof] = CARSHAPE[kind], a = step * Math.PI / 24, S = 84;
   c = outlined(sheet(S, S, (_, g) => {
     const at = z => g.setTransform(Math.cos(a), Math.sin(a) * .8, -Math.sin(a), Math.cos(a) * .8, S / 2, S / 2 + 8 - z);
     const box = (c, x, y, w, d, r = 0) => { g.fillStyle = c; g.beginPath(); r ? g.roundRect(x, y, w, d, r) : g.rect(x, y, w, d); g.fill(); }, l = L / 2, w = W / 2, both = (c, x, y, a, b) => { box(c, x, -y - b, a, b); box(c, x, y, a, b); };
@@ -133,6 +134,7 @@ function carArt(k, h) {
       at(z); box(mixHex(paint, z === 3 ? .45 : z < top ? .62 + z * .035 : 1), -l, -w, L, W, kind === 'truck' || kind === 'van' ? 3 : 6); if (z < 6) for (const x of [-l + 7, l - 18]) both('#131416', x, w - 1.5, 12, 2);
       if (z === top - 3 || z === top - 2) { both('#fff0c0', l - 3, w - 8, 3.2, 6); both('#c5322b', -l - .2, w - 8, 3, 6); box('#16181a', l - 2, -4, 2.4, 8); } if (z === top - 4) { box('#26282b', l - 3, -w + 3, 3.4, W - 6); box('#d9d5c6', -l - .3, -4, 2, 8); }
       if (z > 4 && z < top) for (const x of [c0 + 1, (c0 + c1) / 2, c1 + 1]) both(mixHex(paint, .45), x, w - .8, 1, 1);
+      if (kind === 'police' && z > 4 && z < 8) both('#2c3e6b', -l + 11, w - 1.3, L - 24, 1.3);
       if (kind === 'cab' && z > 4 && z < 7) for (let x = -20; x < 22; x += 6) both('#1b1a17', x + (z % 2) * 3, w - 1, 3, 1.2);
     }
     at(top); box(mixHex(paint, 1.1), -l + 2, -w + 2, L - 4, W - 4, 5); box(mixHex(paint, .86), c1 + 3, -.5, l - c1 - 6, 1); if (kind === 'pickup') { box('#1c1d1f', -l + 3, -w + 3, l + c0 - 5, W - 6, 2); box('#2c2d30', -l + 5, -w + 5, l + c0 - 9, W - 10); }
@@ -140,6 +142,7 @@ function carArt(k, h) {
     const s = (roof - top) * .55, rx = c0 + s * (kind === 'hatch' || kind === 'suv' ? .5 : 1.2), rw = c1 - s * 1.2 - rx; at(roof); box(paint, rx, -w + 3, rw, W - 6, 4); box(mixHex(paint, 1.16), rx + 2, -w + 4.5, rw - 4, W - 13, 3);
     if (kind === 'suv') { at(roof + 1); both('#1b1c1e', rx + 2, w - 5.5, rw - 4, 1.2); }
     if (kind === 'truck' || kind === 'van') for (let z = top; z < 24; z++) { at(z); box(z === 23 ? kind === 'van' ? '#cfc6b4' : '#aaa69a' : kind === 'van' && z < 14 ? '#e3a3bf' : mixHex(kind === 'van' ? '#c4bba8' : '#a29d90', .8), -l, -w, kind === 'van' ? L - 18 : L - 20, W, 1.5); }
+    if (kind === 'police') { at(top); box('#2c3e6b', c1 + 4, -w + 3, 9, W - 6, 2); for (let z = 15; z < 19; z++) { at(z); box('#39507f', -4, -8, 5, 16, 1); if (z === 18) { box('#d6382f', -4, -8, 5, 7, 1); box('#3f7df0', -4, 1, 5, 7, 1); } } }
     if (kind === 'cab') for (let z = 15; z < 19; z++) { at(z); box(z === 18 ? '#fff6d2' : '#e8cf86', -5, -6, 6, 12, 1); }
     g.setTransform(1, 0, 0, 1, 0, 0); const d = g.getImageData(0, 0, S, S); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 120 ? 255 : 0; g.putImageData(d, 0, 0);
   }));
@@ -150,6 +153,7 @@ function carDraw(at, c) {
   at(c.gy + 10 + 12 * Math.abs(Math.sin(c.h)), () => {
     const x = Math.round(c.x), y = Math.round(c.gy); if (c.k === 'van' && levelCar(c) && Math.cos(c.h) > 0) return img(vanSprite(), x - 33, y - 32);
     ctx.save(); ctx.translate(x + 2, y + 5); ctx.scale(1, .8); ctx.rotate(c.h); ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.roundRect(-31, -13, 62, 27, 9); ctx.fill(); ctx.restore(); img(carArt(c.k, c.h), x - 42, y - 50);
+    if (c.siren) { const on = calm.matches || (now * 5 | 0) % 2, a = Math.sin(c.h) * 6; ctx.fillStyle = on ? 'rgba(255,70,55,.3)' : 'rgba(70,120,255,.3)'; ctx.beginPath(); ctx.arc(x + (on ? a : -a), y - 13, 15, 0, 7); ctx.fill(); rect(on ? '#ff6a5a' : '#6f9bff', x - 2 + Math.round(on ? a : -a), y - 15, 4, 3); }
     if (c.v < 25) { const f = Math.cos(c.h), g = Math.sin(c.h) * .8; ctx.fillStyle = '#ff5a4a'; for (const s of [-8, 7]) if (g > -.5) ctx.fillRect(Math.round(x - f * 27 - g * s), Math.round(y - g * 27 + f * s * .8 - 6), 2, 2); } // brake lights
   });
 }
@@ -195,7 +199,7 @@ function cityTile(cx, cy, size) {
   c = sheet(CHUNK, CHUNK, (_, g) => {
     const k = CHUNK / size, x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size, seen = (x, y, w, h) => x < x1 && x + w > x0 && y < y1 && y + h > y0; g.imageSmoothingEnabled = k < 1; g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
     const box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }; box(g.createPattern(townGrass(), 'repeat'), x0, y0, size, size); cityRoads(g);
-    for (const id of ['meeting', 'hr', 'games', 'office', 'cafe', 'gym']) { const p = place(id), [a, b] = townOff[id], x = (a + p.bx) * T, y = (b + p.by) * T, w = p.BW * T, h = p.BH * T, south = y > MAIN; box('rgba(0,0,0,.2)', x - 10, y - 8, w + 24, h + (south ? 22 : 8)); box('#4a483f', x - 6, south ? y : y - 6, w + 12, h + 6); box('#5c5a51', x - 6, south ? y : y - 6, w + 12, 1); } // a stone edge and a shadow, so buildings stand on the ground
+    for (const id of ['meeting', 'hr', 'games', 'office', 'cafe', 'gym', 'police']) { const p = place(id), [a, b] = townOff[id], x = (a + p.bx) * T, y = (b + p.by) * T, w = p.BW * T, h = p.BH * T, south = y > MAIN; box('rgba(0,0,0,.2)', x - 10, y - 8, w + 24, h + (south ? 22 : 8)); box('#4a483f', x - 6, south ? y : y - 6, w + 12, h + 6); box('#5c5a51', x - 6, south ? y : y - 6, w + 12, 1); } // a stone edge and a shadow, so buildings stand on the ground
     const L = []; for (let j = Math.floor(y0 / 64) - 1; j * 64 < y1 + 90; j++) for (let i = Math.floor(x0 / 64) - 2; i * 64 < x1 + 60; i++) { const d = townPlant(i, j); if (d) L.push([d.y + d.c.height, () => { if (d.tree) box('rgba(0,0,0,.22)', d.x + 10, d.y + 66, 34, 5); g.drawImage(d.c, d.x, d.y); }]); }
     for (const h of townHouses) if (seen(h.x * T, h.y * T, 160, 128)) L.push([h.y * T + 128, () => g.drawImage(townHouse[h.k](), h.x * T, h.y * T)]);
     for (const b of city.lots) { const a = CITYART[b.n], [w, h] = a.size; if (seen(b.x, b.y, w * T, h * T)) L.push([b.y + h * T, () => g.drawImage(a.art(), b.x, b.y)]); }
@@ -224,11 +228,11 @@ function townLights(k) {
 }
 
 // ---------- Roofs ----------
-const roofs = { office: 0, cafe: 1, gym: 1 }; // 1 is closed
+const roofs = { office: 0, cafe: 1, gym: 1, police: 1 }; // 1 is closed
 /** A building opens when you are in it, or when you pick somebody who is. */
 function roofStep(dt) { const mine = ROOFED[you.place], other = selected && ROOFED[bots.get(selected)?.place]; for (const id in roofs) { const want = id === mine || id === other || you.place === 'roof' && id === 'office' ? 0 : 1; roofs[id] = calm.matches || roofs[id] === want ? want : roofs[id] < want ? Math.min(1, roofs[id] + dt * 2.6) : Math.max(0, roofs[id] - dt * 2.6); } }
 const roofed = id => roofs[ROOFED[id]] > .5, roofMoves = () => Object.values(roofs).some(v => v > 0 && v < 1);
-const ROOFART = { office: ['#4a4e4a', '#6d5a45', 'Agent Office'], meeting: ['#454b50', '#5f5648', ''], hr: ['#514a45', '#66543f', ''], games: ['#474357', '#574a63', 'Games'], cafe: ['#6b4335', '#8a6a4c', 'Coffee'], gym: ['#3f5150', '#5a6a66', 'Gym'] };
+const ROOFART = { office: ['#4a4e4a', '#6d5a45', 'Agent Office'], meeting: ['#454b50', '#5f5648', ''], hr: ['#514a45', '#66543f', ''], games: ['#474357', '#574a63', 'Games'], cafe: ['#6b4335', '#8a6a4c', 'Coffee'], gym: ['#3f5150', '#5a6a66', 'Gym'], police: ['#34425f', '#59637a', 'Police'] };
 const roofFront = p => { const y = (p.by + p.BH) * T; return [y - 34, 34]; };
 function roofWindows(p) { const [y] = roofFront(p), x = p.bx * T, w = p.BW * T, d = p.doors.find(d => d.to === 'street' && d.y > 3), out = []; for (let i = x + 12; i < x + w - 26; i += 30) if (!d || i + 20 < d.x * T - 8 || i > (d.x + d.w) * T + 8) out.push([i, y + 9, 18, 15]); return out; }
 const roofTile = lazy(64, 64, p => { const r = dice(12); for (let i = 0; i < 90; i++) p(i % 2 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.09)', r() * 63 | 0, r() * 63 | 0, 2, 1); p('rgba(0,0,0,.13)', 0, 0, 64, 1); p('rgba(0,0,0,.13)', 0, 0, 1, 64); });

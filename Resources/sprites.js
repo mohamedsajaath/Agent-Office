@@ -33,6 +33,9 @@ const TEAMS = {
   codex: ['Codex', '#dfe3e6', '#a5adb3', '#ffffff'],
   staff: ['Staff', '#4a5a3a', '#36432a', '#65784f'],
   you: ['You', '#e6dcc6', '#bfb399', '#f6efdf'],
+  police: ['Police', '#2c3e6b', '#1d2a4a', '#4a63a0'],
+  c0: ['Town', '#b5533c', '#8a3c2a', '#d47a63'], c1: ['Town', '#5b7f95', '#426073', '#82a5ba'], c2: ['Town', '#c9a24b', '#9b7a31', '#e3c47a'], c3: ['Town', '#6d8a4e', '#516a38', '#93b072'],
+  c4: ['Town', '#8a6aa8', '#674d80', '#ad90c8'], c5: ['Town', '#d9d3c3', '#aaa594', '#f1ecdf'], c6: ['Town', '#44474f', '#303239', '#6a6e78'], c7: ['Town', '#c77f9a', '#9a5c75', '#e3a6bc'],
 };
 // Colours for your own T-shirt. The first one is the standard "you".
 const MYSHIRTS = { cream: 'you', lime: 'you-lime', sky: 'you-sky', coral: 'you-coral', violet: 'you-violet', amber: 'you-amber', black: 'you-black' };
@@ -215,6 +218,8 @@ const hatMade = {};
 const hatSprite = (id, dir = 'down') => hatMade[id + dir] ||= dir === 'left' ? sheet(24, 18, (p, g) => { g.scale(-1, 1); g.drawImage(hatSprite(id, 'right'), -24, 0); }) : outlined(sheet(24, 18, p => {
   const side = dir === 'right', up = dir === 'up';
   if (id === 'cap') { p('#d65246', 7, 10, 10, 5); p('#ee8278', 8, 10, 7, 1); if (side) p('#9f352c', 15, 14, 7, 2); else if (!up) p('#9f352c', 6, 15, 12, 2); else p('#9f352c', 10, 14, 4, 1); }
+  if (id === 'helmet') { p('#e8a93a', 7, 10, 10, 5); p('#f7cb74', 8, 10, 6, 1); p('#b57d1f', 6, 14, 12, 2); if (side) p('#b57d1f', 15, 14, 5, 2); }
+  if (id === 'police') { p('#1d2a4a', 7, 9, 10, 6); p('#2c3e6b', 8, 9, 7, 1); p('#12110f', 7, 13, 10, 2); if (side) { p('#12110f', 15, 14, 6, 2); p('#e8a93a', 15, 10, 2, 2); } else if (!up) { p('#12110f', 6, 15, 12, 2); p('#e8a93a', 11, 10, 2, 3); } }
   if (id === 'beanie') { p('#3fb0a2', 7, 9, 10, 5); p('#78d3c8', 8, 9, 6, 1); p('#288075', 6, 13, 12, 3); for (let x = 7; x < 18; x += 2) p('#3fb0a2', x, 13, 1, 3); p(INK, 10, 6, 4, 3); }
   if (id === 'party') { for (let i = 0; i < 6; i++) p(['#e0699f', '#ffc25c', '#4f8fe0'][i >> 1], 12 - i, 4 + i * 2, i * 2 || 1, 2); p('#e0699f', 6, 14, 12, 1); p(LIME, 10, 2, 4, 3); }
   if (id === 'chef') { p('#e6e1d4', 8, 9, 8, 6); p(INK, 6, 4, 12, 6); p(INK, 8, 2, 8, 3); p('#cfc8b8', 9, 6, 1, 4); p('#cfc8b8', 14, 6, 1, 4); p('#bdb7a6', 8, 14, 8, 1); }

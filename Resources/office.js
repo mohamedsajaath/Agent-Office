@@ -112,10 +112,11 @@ function step(dt) {
   for (const b of bots.values()) {
     if (b.pause > now) continue;
     // called back from a break outside the office, or a long way to go: hurry
-    if (b.path.length) { if (!waits(b, dt) && advance(b, CONFIG.walk * dt * (b.rush ? 2.6 : b.leaving ? 1.2 : b.mode === 'idle' ? 1 : Math.max(b.place === 'office' ? 1 : 2.2, b.path.length / 25)))) arrive(b); } else if (b.mode === 'idle' && !b.leaving && !calm.matches && now > b.next) choose(b);
+    if (b.path.length) { if (!waits(b, dt) && advance(b, CONFIG.walk * dt * (b.jail ? 1.6 : b.rush ? 2.6 : b.leaving ? 1.2 : b.mode === 'idle' ? 1 : Math.max(b.place === 'office' ? 1 : 2.2, b.path.length / 25)))) arrive(b); } else if (b.mode === 'idle' && !b.leaving && !calm.matches && now > b.next) choose(b);
+    else if (b.mode === 'working' && b.desk < 0 && !b.leaving && !b.jail && !b.meet && !b.hr && !b.bell && !b.trip && now > (b.retry || 0)) { b.retry = now + 20; const used = new Set([...bots.values()].filter(o => o !== b && o.project === b.project).map(o => o.desk)); if (world.rooms[b.project]?.desks.some((_, i) => !used.has(i))) choose(b); } // the room was full when it started work: take a desk once one is free
   }
-  stepYou(dt); hook('lifeStep', dt); hook('playStep', dt);
-  roofStep(dt); if (world && !calm.matches) drive(place('street'), dt, [you, ...bots.values()].filter(b => b.place === 'street'));
+  stepYou(dt); hook('lifeStep', dt); hook('folkStep', dt); hook('siteStep', dt); hook('protestStep', dt); hook('stormStep', dt); hook('playStep', dt);
+  roofStep(dt); if (world && !calm.matches) drive(place('street'), dt, [you, ...bots.values(), ...(hook('folkOut') || [])].filter(b => b.place === 'street'));
 }
 
 // Wait for a car, but not for ever: with several people and cars about, each can end up waiting for the other
@@ -168,16 +169,16 @@ function draw() {
   portBoxes = []; const town = joined(here.id), show = [];
   if (town) {
     townPlan(); const holes = [];
-    within('street', () => townGround(...view)); for (const id of ['street', 'park']) within(id, () => { if (inView()) ctx.drawImage(here.baked, 0, 0); });
+    within('street', () => { townGround(...view); hook('siteGround'); hook('stormGround'); }); for (const id of ['street', 'park', 'cemetery']) within(id, () => { if (inView()) ctx.drawImage(here.baked, 0, 0); });
     for (const id in ROOFED) within(id, () => { if (!inView()) return; if (roofs[ROOFED[id]] < 1) paintPlace(); if (roofed(id)) return; show.push(id); });
-    for (const id of ['games', 'hr', 'meeting', 'office', 'cafe', 'gym']) if (roofs[ROOFED[id]] > 0) within(id, () => { if (inView()) paintRoof(); });
+    for (const id of ['games', 'hr', 'meeting', 'office', 'cafe', 'gym', 'police']) if (roofs[ROOFED[id]] > 0) within(id, () => { if (inView()) paintRoof(); });
     for (const id in ROOFED) if (!roofed(id)) { const p = place(id), [x, y] = townOff[id]; holes.push([(x + p.bx) * T, (y + p.by) * T, p.BW * T, p.BH * T]); }
-    for (const id of ['street', 'park']) within(id, () => { if (inView()) { show.push(id); paintPlace(); } });
+    for (const id of ['street', 'park', 'cemetery']) within(id, () => { if (inView()) { show.push(id); paintPlace(); } });
     within('street', () => skyOpen(calm.matches ? 0 : now, holes));
   } else within(here.id, () => { hook('skyBehind'); paintPlace(); show.push(here.id); });
   const screen = f => within(here.id, () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); f(); });
   for (const id of show) within(id, () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); signs(); tags(); hook('lifeOver'); });
-  screen(() => { if (hot) alarm(); hook('playOver'); overlay(); });
+  screen(() => { if (hot) alarm(); hook('playOver'); hook('stormOver'); overlay(); });
 }
 // One place: floor, light, furniture, people. Outdoors the ground is already there.
 function paintPlace() {
@@ -196,7 +197,7 @@ function paintPlace() {
   const L = [], at = (y, f) => L.push([y, f]);
   const s = calm.matches ? 0 : now, busy = i => folk.some(b => !b.path.length && b.goal?.pose && b.goal.x >= i.x - 1 && b.goal.x <= i.x + i.w && b.goal.y >= i.y && b.goal.y <= i.y + i.h);
   ctx.save();
-  scenery(at, s); hook('skyDecor', at, s); hook('lifeDraw', at, s); hook('playDraw', at, s);
+  scenery(at, s); hook('skyDecor', at, s); hook('lifeDraw', at, s); hook('playDraw', at, s); hook('policeDraw', at, s); hook('folkDraw', at, s); hook('siteDraw', at, s); hook('protestDraw', at, s); hook('stormDraw', at, s);
   for (const i of here.items) {
     const bottom = (i.y + i.h) * T, mid = (i.x + i.w / 2) * T;
     if (i.kind === 'desk') {
@@ -222,7 +223,7 @@ function paintPlace() {
     else at(bottom + (SORT[i.kind] || 0), () => { const c = F[i.kind](), x = mid - c.width / 2 | 0, y = bottom - c.height + 2; img(c, x, y); LIVE[i.kind]?.(x, y, i, s, busy(i)); if (i.kind === 'mydesk') deskLaptop(x, y, s); if (i.kind === 'mydesk') S.desk.forEach((d, n) => { const a = DESKART[d]?.(); if (a) img(a, x + [1, 22, 55][n], y + 17 - a.height); }); });
   }
   if (office) at(world.you.y - 4, () => img(highBack(), world.you.x - 13, world.you.y - 26));
-  for (const b of [...folk, ...(here.npcs || [])]) at(b.y + 1, () => { const f = b === you ? 1 : hook('lifeFade', b) ?? 1; if (f < 1) ctx.globalAlpha = f; drawBot(b); ctx.globalAlpha = 1; });
+  for (const b of [...folk, ...(here.npcs || []), ...(hook('policeFolk') || [])]) at(b.y + 1, () => { const f = b === you ? 1 : hook('lifeFade', b) ?? 1; if (f < 1) ctx.globalAlpha = f; drawBot(b); ctx.globalAlpha = 1; });
   L.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
   if (!here.outdoor || !joined(here.id)) hook('skyOver', s); ctx.restore();
 }
@@ -329,7 +330,7 @@ function tags() {
   if (t && data.heat?.chip) tag(toX((t.x + .5) * T), toY((t.y + 1) * T - 52), Math.round(data.heat.chip) + '°C', heatColour());
   const m = here.items.find(i => i.kind === 'meter'), l = mainLimit();
   if (m && l) tag(toX((m.x + .5) * T), toY((m.y + 1) * T - 52), Math.round(l.percent) + '% used', l.percent < 75 ? LIME : l.percent < 90 ? AMBER : RED);
-  for (const n of here.npcs || []) tag(toX(n.x), toY(n.y - 37), n.name, '#8f8b7d');
+  for (const n of [...(here.npcs || []), ...(hook('policeFolk') || [])]) tag(toX(n.x), toY(n.y - 37), n.name, '#8f8b7d');
   const top = b => b.id === selected || b.id === hover ? 1 : 0, list = [...bots.values()].filter(b => b.place === here.id).sort((a, b) => top(a) - top(b) || a.y - b.y);
   for (const b of list) {
     const focus = top(b), on = b.id === selected, still = !b.path.length, x = toX(b.x), dot = b.status === 'working' ? LIME : b.status === 'waiting' ? AMBER : '#8f8b7d';
@@ -338,7 +339,7 @@ function tags() {
     } else if (b.desk >= 0 && still) tag(x, toY(b.y - 53), b.name, dot, { sub: focus || cam.z >= 1.5 ? b.text : '', on, max: focus ? 280 : 62 * cam.z });
     else tag(x, toY(b.y - (b.seated ? 33 : 36)), b.name, dot, { sub: focus ? b.text : '', on, max: focus ? 280 : (b.meet && b.place === 'meeting' ? 34 : 72) * cam.z });
   }
-  if (here.id === you.place) yourTags();
+  hook('folkTags'); hook('siteTags'); hook('protestTags'); if (here.id === you.place) yourTags();
 }
 
 // ---------- List and card ----------
@@ -364,7 +365,7 @@ function shirt(team) {
 let listKey = '';
 function drawList() {
   if (data.heat) for (const k of ['chip', 'battery']) if (data.heat[k] != null) data.heat[k] = Math.round(data.heat[k]);
-  const where = a => { const b = bots.get(a.id); return b && b.place !== 'office' && a.status === 'idle' && b.place !== 'street' ? `On a break, ${PLACES[b.place].toLowerCase()}` : a.text; };
+  const where = a => { const b = bots.get(a.id); return b?.jail?.state === 'in' ? 'In jail' : b && b.place !== 'office' && a.status === 'idle' && b.place !== 'street' ? `On a break, ${PLACES[b.place].toLowerCase()}` : a.text; };
   const key = JSON.stringify([{ ...data, machine: 0, heat: 0 }, selected, data.agents.map(where), Date.now() / 30000 | 0]);
   if (key === listKey || pressing) return; listKey = key;
   const n = s => s === 'all' ? data.agents.length : data.agents.filter(a => a.status === s).length;
@@ -396,10 +397,11 @@ function drawCard() {
   if (cardFor === a.id && c.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // typing a name
   const mine = a.tool === 'Claude' && a.kind === 'lead', ask = el('button', 'open', 'Read and write prompts'); ask.onclick = () => chatOpen(a.id);
   const halt = el('button', 'open', a.paused ? 'Resume' : 'Pause'); halt.onclick = () => { halt.disabled = true; tellApp({ type: a.paused ? 'resume' : 'pause', id: a.id }); };
+  const cell = b?.jail?.state === 'in' && el('button', 'open', 'Let out of jail'); if (cell) cell.onclick = () => jailFree(a.id);
   cardFor = a.id; const chat = el('button', 'open', 'Talk'); chat.onclick = () => talkTo(b);
   c.replaceChildren(x, el('h3', '', a.name), ...(a.task !== a.name ? [el('p', '', a.task)] : []), el('p', '', p ? p.name : ''), el('p', 'now', a.text), el('p', '', `${state}, ${ago(a.since) === 'now' ? 'just now' : 'for ' + ago(a.since)}`),
     el('p', '', `Team: ${TEAMS[teamOf(a)][0]}`), el('p', '', a.kind === 'sub' ? `${a.type} agent${boss ? ', helping “' + boss.name + '”' : ''}` : a.tool === 'Codex' ? 'Codex session' : `Claude Code${a.app ? ' in ' + a.app : ''}`),
-    ...(a.today ? [el('p', '', `${short(a.today)} tokens today${a.kind === 'lead' ? ', with helpers' : ''}`)] : []), ...(a.context ? [el('p', '', `${short(a.context)} tokens in memory now`)] : []), nameField(a), ...(mine ? [ask, ' ', halt, ' '] : []), ...(far ? [walk, ' '] : b ? [chat, ' '] : []), o);
+    ...(a.today ? [el('p', '', `${short(a.today)} tokens today${a.kind === 'lead' ? ', with helpers' : ''}`)] : []), ...(a.context ? [el('p', '', `${short(a.context)} tokens in memory now`)] : []), nameField(a), ...(mine ? [ask, ' ', halt, ' '] : []), ...(far ? [walk, ' '] : b ? [chat, ' '] : []), ...(cell ? [cell, ' '] : []), o);
 }
 function pick(id, pan) {
   selected = id; const b = bots.get(id);
@@ -430,7 +432,7 @@ canvas.onpointermove = e => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = userMoved = true; const [x0, y0, x1, y1] = roam(); cam.x = clamp(drag.cx - dx / cam.z, x0, x1); cam.y = clamp(drag.cy - dy / cam.z, y0, y1); }
 };
-canvas.onpointerup = e => { if (drag && !drag.moved) { const b = botAt(e.clientX, e.clientY), port = b ? null : portAt(e.clientX, e.clientY); if (port) openPort(port); else if (!b && deskAt(e.clientX, e.clientY)) openComputer(); else { pick(b); if (!b) walkTo(e.clientX, e.clientY); } } drag = null; };
+canvas.onpointerup = e => { if (drag && !drag.moved) { const b = botAt(e.clientX, e.clientY), port = b ? null : portAt(e.clientX, e.clientY); if (port) openPort(port); else if (!b && deskAt(e.clientX, e.clientY)) openComputer(); else if (!b && (hook('protestPick', e.clientX, e.clientY) || hook('folkPick', e.clientX, e.clientY))) pick(null); else { pick(b); if (!b) walkTo(e.clientX, e.clientY); } } drag = null; };
 canvas.onpointercancel = () => { drag = null; }; canvas.onpointerleave = () => { hover = hoverPort = null; };
 // Leave the list alone while it is being pressed, or the click would be lost
 let pressing = false;
@@ -441,7 +443,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !bookOpen() && !lib
 addEventListener('resize', () => { if (!userMoved) fit(); });
 
 let last = 0;
-const lively = () => !!(roofMoves() || fade || drag || gliding || held.size || you.path.length || you.moving) || [...bots.values()].some(b => b.path.length && (b.place === you.place || joined(you.place)));
+const lively = () => !!(hook('policeBusy') || hook('folkBusy') || hook('protestBusy') || hook('stormBusy') || roofMoves() || fade || drag || gliding || held.size || you.path.length || you.moving) || [...bots.values()].some(b => b.path.length && (b.place === you.place || joined(you.place)));
 function frame(t) {
   requestAnimationFrame(frame);
   if (t - last < (playing() ? 14 : hot ? 95 : saving || !lively() ? 62 : 30)) return; // 30 frames a second while somebody walks, 15 otherwise, 10 on a hot Mac so the office does not add to the heat
