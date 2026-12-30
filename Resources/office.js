@@ -4,13 +4,18 @@ const $ = id => document.getElementById(id);
 const canvas = $('c'), ctx = canvas.getContext('2d');
 let world = null, sizes = new Map(), data = { projects: [], agents: [] }, bots = new Map();
 let hot = false; // the Mac is overheating
+let hidden = false, saving = false; // told by the app: window out of sight, Mac saving power
+// The other files add life to the office through named hooks, so each part can be read on its own.
+const hook = (name, ...a) => window[name]?.(...a);
 let cam = { x: 0, y: 0, z: 2 }, userMoved = false, selected = null, hover = null, first = true, layoutKey = '', now = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- Data in ----------
 function update(next) {
   if (!next) return;
-  data = next;
+  const before = data, wasFirst = first;
+  for (const a of next.agents) { a.task = a.name; a.name = S.names[a.id] || a.name; }
+  data = next; heard = Date.now();
   const heat = data.heat;
   hot = !!heat && (heat.level >= 2 || (heat.chip ?? 0) >= (hot ? CONFIG.hotOff : CONFIG.hotOn));
   const t = Date.now(), perRoom = new Map(), projects = new Map(next.projects.map(p => [p.id, p]));
@@ -23,9 +28,9 @@ function update(next) {
   }
   for (const [id, s] of sizes) if (!projects.has(id)) { s.servers = []; if (t - s.seen > CONFIG.roomGrace && ![...bots.values()].some(b => b.project === id && !b.leaving)) sizes.delete(id); }
   const rooms = [...sizes].map(([id, s]) => ({ id, cols: s.cols, rows: s.rows, name: s.name })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const key = JSON.stringify(rooms.map(r => [r.id, r.cols, r.rows]));
+  const key = JSON.stringify([S.owned.filter(o => ['neon', 'aquarium', 'plants', 'roof'].includes(o)), rooms.map(r => [r.id, r.cols, r.rows])]);
   const rebuilt = key !== layoutKey, old = world;
-  if (rebuilt) { layoutKey = key; world = buildWorld(rooms, viewW() / viewH());
+  if (rebuilt) { layoutKey = key; world = buildWorld(rooms, viewW() / viewH(), S.owned);
     if (you.place === 'office') {
       here = world;
       if (!old || you.home) sitAtDesk(); else { you.x += (world.mine.x - old.mine.x) * T; you.y += (world.mine.y - old.mine.y) * T; standUp(); } // stay put when the office grows
@@ -43,22 +48,26 @@ function update(next) {
       b = { id: a.id, look: lookFor(a.id, team), dir: 'down', path: [], phase: (h % 100) / 10, place: 'office', desk: -1, goal: null, walked: 0 };
       bots.set(a.id, b);
       Object.assign(b, px(world.entrance));
+      if (!first) hook('lifeHire', b); // walks in from the street
     }
     Object.assign(b, a); b.leaving = false;
-    const inst = rebuilt || (fresh && first);
-    if ((inst && (b.place === 'office' || b.trip)) || fresh || b.mode !== a.status) { b.mode = a.status; choose(b, inst); }
+    const inst = fresh ? first : rebuilt && b.place === 'office';
+    if (inst || (rebuilt && b.trip) || fresh || b.mode !== a.status) { b.mode = a.status; choose(b, inst); }
   }
   for (const [id, b] of bots) if (!live.has(id)) {
-    if (!b.leaving) { b.leaving = true; b.desk = -1; b.status = 'idle'; b.text = 'Going home'; b.trip = null; go(b, b.place === 'office' ? { ...world.entrance, dir: 'down' } : place(b.place).doors.find(d => d.to === PARENT[b.place]), rebuilt); }
-    else if (rebuilt) bots.delete(id);
+    if (!b.leaving) { b.leaving = true; b.desk = -1; b.status = 'idle'; b.text = 'Going home'; b.trip = null; if (rebuilt && b.place === 'office') bots.delete(id); else hook('lifeLeave', b); }
+    else if (rebuilt && b.place === 'office') bots.delete(id);
   }
   if (selected && !live.has(selected)) selected = null;
   first = false;
+  if (rebuilt) hook('lifeRebuilt');
+  hook('lifeUpdate', before, next, wasFirst); hook('drawIssues'); hook('drawPanels');
   drawList(); drawCard();
 }
 const px = t => ({ x: t.x * T + 8 + (t.ox || 0), y: t.y * T + 14 });
 
 function choose(b, instant) {
+  if (hook('lifeChoose', b, instant)) return;
   const room = world.rooms[b.project], others = [...bots.values()].filter(o => o !== b && o.goal);
   const same = (g, s) => g && g.x === s.x && g.y === s.y && (g.ox || 0) === (s.ox || 0);
   const taken = (s, at = 'office') => others.some(o => (o.trip ? o.trip.to : o.place) === at && same(o.trip ? o.trip.goal : o.goal, s)) || (you.place === at && same(you.goal, s));
@@ -69,7 +78,7 @@ function choose(b, instant) {
   }
   b.desk = -1;
   if (b.mode === 'waiting') return travel(b, 'office', world.wait.find(s => !taken(s)) || world.wait[0], instant);
-  const to = !instant && Math.random() < CONFIG.roam ? BREAKS[Math.random() * BREAKS.length | 0] : 'office', all = place(to).spots;
+  const to = !instant && Math.random() < CONFIG.roam ? breaks()[Math.random() * breaks().length | 0] : 'office', all = place(to).spots;
   const open = all.filter(s => !taken(s, to)), pool = open.length ? open : all;
   b.next = now + (to === 'office' ? 1 : 3) * (CONFIG.wanderMin + Math.random() * (CONFIG.wanderMax - CONFIG.wanderMin));
   travel(b, to, pool[Math.random() * pool.length | 0], instant);
@@ -84,25 +93,33 @@ function travel(b, to, goal, instant) {
 }
 function go(b, goal, instant) {
   b.goal = goal; b.seated = false;
-  const w = place(b.place), p = instant ? null : route(w, clamp((b.x - (b.seatOx || 0)) / T | 0, 0, w.w - 1), clamp((b.y - 6) / T | 0, 0, w.h - 1), goal.x, goal.y);
-  if (p) b.path = p.map(px).concat(px(goal)); else { Object.assign(b, px(goal)); b.path = []; arrive(b); }
+  const w = place(b.place), far = !instant && hook('lifeOutside', b) || [], from = far.at(-1) || { x: b.x - (b.seatOx || 0), y: b.y }, p = instant ? null : route(w, clamp(from.x / T | 0, 0, w.w - 1), clamp((from.y - 6) / T | 0, 0, w.h - 1), goal.x, goal.y);
+  if (p) b.path = far.concat(p.map(px), px(goal)); else { Object.assign(b, px(goal)); b.path = []; arrive(b); }
   b.seatOx = 0;
 }
 function arrive(b) {
-  if (b.trip) { const { to, goal, next } = b.trip, d = place(next).doors.find(d => d.to === b.place); b.place = next; Object.assign(b, px(d.in)); b.seatOx = 0; return travel(b, to, goal); }
-  b.dir = b.goal.dir || 'down'; b.seated = !!(b.goal.seat || b.goal.sit || b.goal.tuck); b.seatOx = b.goal.ox || 0; if (b.leaving) bots.delete(b.id);
+  if (b.trip) {
+    const { to, goal, next } = b.trip, from = b.place; b.place = next; b.seatOx = 0;
+    if (joined(from) && joined(next)) { const [x, y] = shift(from, next); b.x += x; b.y += y; } else Object.assign(b, px(place(next).doors.find(d => d.to === from).in));
+    return travel(b, to, goal);
+  }
+  b.dir = b.goal.dir || 'down'; b.seated = !!(b.goal.seat || b.goal.sit || b.goal.tuck); b.seatOx = b.goal.ox || 0; hook('lifeArrive', b);
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- Motion ----------
 function step(dt) {
   for (const b of bots.values()) {
-    // called back from a break outside the office: hurry
-    if (b.path.length) { if (!carAhead(b) && advance(b, CONFIG.walk * dt * (b.leaving ? 1.2 : b.mode !== 'idle' && b.place !== 'office' ? 2.2 : 1))) arrive(b); } else if (b.mode === 'idle' && !b.leaving && !calm.matches && now > b.next) choose(b);
+    if (b.pause > now) continue;
+    // called back from a break outside the office, or a long way to go: hurry
+    if (b.path.length) { if (!waits(b, dt) && advance(b, CONFIG.walk * dt * (b.rush ? 2.6 : b.leaving ? 1.2 : b.mode === 'idle' ? 1 : Math.max(b.place === 'office' ? 1 : 2.2, b.path.length / 25)))) arrive(b); } else if (b.mode === 'idle' && !b.leaving && !calm.matches && now > b.next) choose(b);
   }
-  stepYou(dt);
-  if (here?.cars && !calm.matches) drive(here, dt, [you, ...[...bots.values()].filter(b => b.place === here.id)]);
+  stepYou(dt); hook('lifeStep', dt); hook('playStep', dt);
+  roofStep(dt); if (world && !calm.matches) drive(place('street'), dt, [you, ...bots.values()].filter(b => b.place === 'street'));
 }
+
+// Wait for a car, but not for ever: with several people and cars about, each can end up waiting for the other
+function waits(b, dt) { if (!carAhead(b)) { b.held = 0; return false; } b.held = (b.held || 0) + dt; return b.held < 5; }
 
 // One step along the path; true when it ends
 function advance(b, s) {
@@ -114,11 +131,15 @@ function advance(b, s) {
 
 // ---------- Drawing ----------
 const viewW = () => innerWidth - (document.body.classList.contains('nolist') ? 0 : 308), viewH = () => innerHeight;
-function fit() {
-  if (!here) return;
-  const z = Math.min(viewW() / (here.w * T), (viewH() - 8) / (here.h * T));
-  cam.z = clamp(here === world ? z : Math.max(z, 2.3), CONFIG.minZoom, 4); // large places scroll with you
-  Object.assign(cam, aim()); userMoved = false;
+const fitZoom = () => here === world ? clamp(Math.min(viewW() / ((here.BW + 5) * T), (viewH() - 8) / ((here.BH + 5) * T)), CONFIG.minZoom, 3) : clamp(Math.max(Math.min(viewW() / (here.w * T), (viewH() - 8) / (here.h * T)), 2.3), CONFIG.minZoom, 3); // large places scroll with you
+function fit() { if (!here) return; cam.z = fitZoom(); Object.assign(cam, aim()); userMoved = false; }
+let gliding = false;
+// The view follows you, and eases to the right size when you enter another place
+function glide(dt) {
+  gliding = false; if (!here || drag || (userMoved && !you.moving)) return;
+  const c = aim(), e = calm.matches ? 1 : Math.min(1, dt * 5), z = userMoved ? cam.z : fitZoom();
+  if (Math.abs(c.x - cam.x) + Math.abs(c.y - cam.y) < .4 && Math.abs(z / cam.z - 1) < .002) { if (!userMoved) cam.z = z; return; }
+  cam.x += (c.x - cam.x) * e; cam.y += (c.y - cam.y) * e; cam.z *= (z / cam.z) ** (e * .7); gliding = true;
 }
 const toX = x => (x - cam.x) * cam.z + viewW() / 2, toY = y => (y - cam.y) * cam.z + viewH() / 2;
 
@@ -127,17 +148,41 @@ const toX = x => (x - cam.x) * cam.z + viewW() / 2, toY = y => (y - cam.y) * cam
 const pool = document.createElement('canvas'); pool.width = pool.height = 192;
 { const g = pool.getContext('2d'), l = g.createRadialGradient(96, 96, 0, 96, 96, 96); l.addColorStop(0, 'rgba(255,236,200,.15)'); l.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = l; g.fillRect(0, 0, 192, 192); }
 
+let view = null; // what the window shows, measured from the place being drawn: [x0, y0, x1, y1]
+let dprNow = 1;
+function aimAt() { // everything after this is drawn in the pixels of "here"
+  const z = cam.z * dprNow, ox = Math.round(toX(0) * dprNow), oy = Math.round(toY(0) * dprNow);
+  ctx.setTransform(z, 0, 0, z, ox, oy); ctx.imageSmoothingEnabled = false; view = [-ox / z, -oy / z, (canvas.width - ox) / z, (canvas.height - oy) / z];
+}
+/** Does something as if another place were on screen, at the spot where it stands in the town. */
+function within(id, f) {
+  const home = here, x = cam.x, y = cam.y; if (id !== home.id) { const [a, b] = shift(home.id, id); here = place(id); cam.x += a; cam.y += b; }
+  try { aimAt(); f(); } finally { here = home; cam.x = x; cam.y = y; }
+}
+const inView = () => (here.id === 'street' || (here.bx - 1) * T < view[2] && (here.bx + here.BW + 1) * T > view[0]) && (here.by - 3) * T < view[3] && (here.by + here.BH + 2) * T > view[1];
 function draw() {
-  const dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+  const dpr = dprNow = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  if (!here) return;
-  const z = cam.z * dpr, office = here === world;
-  ctx.setTransform(z, 0, 0, z, Math.round(toX(0) * dpr), Math.round(toY(0) * dpr)); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(here.baked, 0, 0);
-
-  const all = [...bots.values()].filter(b => b.place === here.id), workers = new Map(all.filter(b => b.seated && b.desk >= 0).map(b => [b.project + '|' + b.desk, b]));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!here || !world) return;
+  portBoxes = []; const town = joined(here.id), show = [];
+  if (town) {
+    townPlan(); const holes = [];
+    within('street', () => townGround(...view)); for (const id of ['street', 'park']) within(id, () => { if (inView()) ctx.drawImage(here.baked, 0, 0); });
+    for (const id in ROOFED) within(id, () => { if (!inView()) return; if (roofs[ROOFED[id]] < 1) paintPlace(); if (roofed(id)) return; show.push(id); });
+    for (const id of ['games', 'hr', 'meeting', 'office', 'cafe', 'gym']) if (roofs[ROOFED[id]] > 0) within(id, () => { if (inView()) paintRoof(); });
+    for (const id in ROOFED) if (!roofed(id)) { const p = place(id), [x, y] = townOff[id]; holes.push([(x + p.bx) * T, (y + p.by) * T, p.BW * T, p.BH * T]); }
+    for (const id of ['street', 'park']) within(id, () => { if (inView()) { show.push(id); paintPlace(); } });
+    within('street', () => skyOpen(calm.matches ? 0 : now, holes));
+  } else within(here.id, () => { hook('skyBehind'); paintPlace(); show.push(here.id); });
+  const screen = f => within(here.id, () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); f(); });
+  for (const id of show) within(id, () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); signs(); tags(); hook('lifeOver'); });
+  screen(() => { if (hot) alarm(); hook('playOver'); overlay(); });
+}
+// One place: floor, light, furniture, people. Outdoors the ground is already there.
+function paintPlace() {
+  const office = here === world; if (!here.outdoor || !joined(here.id)) ctx.drawImage(here.baked, 0, 0);
+  const all = [...bots.values()].filter(b => b.place === here.id), folk = here.id === you.place ? [...all, you] : all, workers = new Map(all.filter(b => b.seated && b.desk >= 0).map(b => [b.project + '|' + b.desk, b]));
   ctx.save(); ctx.beginPath(); ctx.rect(here.bx * T + 6, here.by * T + 6, here.BW * T - 12, here.BH * T - 12); ctx.clip();
   ctx.imageSmoothingEnabled = true;
   for (const [x, y] of here.lights || []) light((x + .5) * T, (y + .5) * T);
@@ -149,9 +194,9 @@ function draw() {
   if (office && all.some(b => b.mode === 'waiting' && !b.path.length)) { ctx.strokeStyle = AMBER; ctx.fillStyle = 'rgba(255,184,77,.08)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(world.you.x - 58 + .5, world.lounge.y * T + 12.5, 115, 67, 1); ctx.fill(); ctx.stroke(); }
 
   const L = [], at = (y, f) => L.push([y, f]);
-  const s = calm.matches ? 0 : now, busy = i => [you, ...all].some(b => !b.path.length && b.goal?.pose && b.goal.x >= i.x - 1 && b.goal.x <= i.x + i.w && b.goal.y >= i.y && b.goal.y <= i.y + i.h);
-  ctx.save(); ctx.beginPath(); ctx.rect(here.bx * T, here.by * T, here.BW * T, (here.BH + 1) * T); if (here.outdoor) ctx.clip();
-  scenery(at, s);
+  const s = calm.matches ? 0 : now, busy = i => folk.some(b => !b.path.length && b.goal?.pose && b.goal.x >= i.x - 1 && b.goal.x <= i.x + i.w && b.goal.y >= i.y && b.goal.y <= i.y + i.h);
+  ctx.save();
+  scenery(at, s); hook('skyDecor', at, s); hook('lifeDraw', at, s); hook('playDraw', at, s);
   for (const i of here.items) {
     const bottom = (i.y + i.h) * T, mid = (i.x + i.w / 2) * T;
     if (i.kind === 'desk') {
@@ -174,15 +219,12 @@ function draw() {
         for (let k = 0; k < 10; k++) rect(k < n ? c : '#2b3320', x + 5, y + 32 - k * 3, 16, 2);
       });
     } else if (i.kind === 'chairup') at(bottom + 1, () => img(lowChair, mid - 12, bottom - 15));
-    else at(bottom + (SORT[i.kind] || 0), () => { const c = F[i.kind](), x = mid - c.width / 2 | 0, y = bottom - c.height + 2; img(c, x, y); LIVE[i.kind]?.(x, y, i, s, busy(i)); });
+    else at(bottom + (SORT[i.kind] || 0), () => { const c = F[i.kind](), x = mid - c.width / 2 | 0, y = bottom - c.height + 2; img(c, x, y); LIVE[i.kind]?.(x, y, i, s, busy(i)); if (i.kind === 'mydesk') deskLaptop(x, y, s); if (i.kind === 'mydesk') S.desk.forEach((d, n) => { const a = DESKART[d]?.(); if (a) img(a, x + [1, 22, 55][n], y + 17 - a.height); }); });
   }
   if (office) at(world.you.y - 4, () => img(highBack(), world.you.x - 13, world.you.y - 26));
-  for (const b of [...all, ...(here.npcs || []), you]) at(b.y + 1, () => drawBot(b));
+  for (const b of [...folk, ...(here.npcs || [])]) at(b.y + 1, () => { const f = b === you ? 1 : hook('lifeFade', b) ?? 1; if (f < 1) ctx.globalAlpha = f; drawBot(b); ctx.globalAlpha = 1; });
   L.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
-  ctx.restore();
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  signs(); tags(); if (hot) alarm(); overlay();
+  if (!here.outdoor || !joined(here.id)) hook('skyOver', s); ctx.restore();
 }
 // The fullest plan limit that has not reset yet
 const mainLimit = () => (data.usage?.limits || []).filter(l => !expired(l)).sort((a, b) => b.percent - a.percent)[0];
@@ -205,13 +247,15 @@ function screen(x, y, b) {
 function drawBot(b) {
   const moving = b.path.length > 0 || !!b.moving, pose = !moving && !calm.matches && b.goal?.pose;
   const step = moving ? [0, 1, 0, 2][(b.walked / 8 | 0) % 4] : pose === 'run' ? [0, 1, 0, 2][(now * 9 | 0) % 4] : pose === 'box' ? [0, 1][(now * 5 | 0) % 2] : 0;
-  const s = figure(b.look, b.dir, step, b.leaving && moving ? 'page' : b.cup > now && !pose && b.dir !== 'up' ? 'cup' : '');
-  let x = Math.round(b.x) - 12, y = Math.round(b.y) - 34;
+  const mood = hook('lifePose', b), dir = mood?.dir || b.dir, s = figure(b.look, dir, step, mood?.hold || (b.cup > now && !pose && dir !== 'up' ? 'cup' : ''));
+  let x = Math.round(b.x) - 12 + (mood?.dx || 0), y = Math.round(b.y) - 34 + (mood?.dy || 0);
   const typing = b.seated && b.mode === 'working' && !calm.matches && Math.sin(now * 7.7 + b.phase) * Math.sin(now * 1.1 + b.phase) > .55 ? 1 : 0;
   if (!b.seated) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y - .5, 9, 3, 0, 0, 7); ctx.fill(); }
   if (b.id === selected && !b.seated) { ctx.strokeStyle = LIME; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(b.x, b.y - .5, 12, 4.5, 0, 0, 7); ctx.stroke(); }
   if (b.seated && b.goal.sit) ctx.drawImage(s, 0, 0, 24, 27, x, y + 2, 24, 27); else img(s, x, y + typing + (pose === 'play' && Math.sin(now * 6 + b.phase) > .4 ? 1 : 0));
-  if (b.seated && b.goal.seat) img(lowChair, b.x - 12, b.y - 13);
+  const hat = b === you ? S.hat : b.hat;
+  if (hat) { const h = hatSprite(hat, dir); img(h, x + 12 - (h.width >> 1), y - h.height + 8 + (b.seated && b.goal.sit ? 2 : typing) + (step ? -1 : 0)); }
+  if (b.seated && b.goal?.seat) img(lowChair, b.x - 12, b.y - 13);
 }
 
 const BODY = '"Inter Tight",system-ui,sans-serif', HEAD = '"Bricolage Grotesque","Inter Tight",sans-serif', MONO = '"JetBrains Mono",ui-monospace,monospace';
@@ -221,7 +265,6 @@ let portBoxes = [], hoverPort = null;
 const portAt = (x, y) => portBoxes.find(({ box: [a, b, w, h] }) => x >= a && x <= a + w && y >= b && y <= b + h)?.port ?? null;
 const openPort = port => window.webkit?.messageHandlers?.office?.postMessage({ type: 'open', port: String(port) });
 function signs() {
-  portBoxes = [];
   ctx.textBaseline = 'middle';
   const fs = clamp(cam.z * 8, 11, 26);
   for (const r of Object.values(here.rooms)) {
@@ -246,10 +289,11 @@ function signs() {
   }
   ctx.font = `600 ${fs}px ${HEAD}`; ctx.letterSpacing = '-0.03em'; ctx.fillStyle = 'rgba(243,240,232,.5)';
   for (const s of here.signs || []) { ctx.textAlign = s.align || 'center'; ctx.fillStyle = INK; ctx.fillText(s.text, toX(s.x), toY(s.y)); }
-  for (const d of here.doors) if (d.side) { // where each door goes
+  if (here.id === you.place) for (const d of here.doors) if (d.side) { // where each door goes
     const f = clamp(cam.z * 5.4, 10, 14), t = here === world && d.to === 'street' ? 'Outside' : PLACES[d.to]; ctx.font = `600 ${f}px ${BODY}`; ctx.letterSpacing = '0px';
     const w = ctx.measureText(t).width + f * 1.2, h = f * 1.6, x = d.side === 'left' ? toX((d.x + 1) * T - 8) : d.side === 'right' ? toX(d.x * T + 8) - w : toX((d.x + 1) * T) - w / 2, y = d.side === 'bottom' ? toY((d.y + 1) * T + 4) : d.side === 'top' ? toY(d.y * T) - h - 2 : toY(d.y * T - 5) - h;
-    pill(x, y, w, h, h / 2, 'rgba(13,13,12,.88)', 'rgba(193,255,114,.4)'); ctx.textAlign = 'left'; ctx.fillStyle = LIME; ctx.fillText(t, x + f * .6, y + h / 2 + .5);
+    ctx.globalAlpha = Math.abs(toX(you.x) - x - w / 2) < w / 2 + 10 * cam.z && y > toY(you.y - 44) && y < toY(you.y) ? .25 : 1; // never over your own face
+    pill(x, y, w, h, h / 2, 'rgba(13,13,12,.88)', 'rgba(193,255,114,.4)'); ctx.textAlign = 'left'; ctx.fillStyle = LIME; ctx.fillText(t, x + f * .6, y + h / 2 + .5); ctx.globalAlpha = 1;
   }
   if (here !== world) { ctx.letterSpacing = '0px'; return; }
   ctx.font = `600 ${fs}px ${HEAD}`; ctx.letterSpacing = '-0.03em'; ctx.fillStyle = 'rgba(243,240,232,.5)';
@@ -257,16 +301,13 @@ function signs() {
   ctx.textAlign = 'left'; ctx.fillText('Lounge', toX((world.lounge.x + 1.6) * T), y);
   ctx.textAlign = 'right'; ctx.fillText('Your office', toX((world.mine.x + world.mine.w - .6) * T), y); ctx.letterSpacing = '0px';
 }
-// Slow red light across the building and a sign in the hall while the Mac is too hot
+// Slow red light around the view and a sign in the hall while the Mac is too hot
 function alarm() {
-  const x = toX(here.bx * T), y = toY(here.by * T), w = here.BW * T * cam.z, h = here.BH * T * cam.z, beat = calm.matches ? .7 : .5 + .5 * Math.sin(now * 2.6);
-  const g = ctx.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * .2, x + w / 2, y + h / 2, Math.hypot(w, h) / 2);
-  g.addColorStop(0, 'rgba(255,70,50,.05)'); g.addColorStop(1, `rgba(255,70,50,${.2 + .28 * beat})`);
-  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = `rgba(255,107,94,${.45 + .55 * beat})`; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  const w = viewW(), h = viewH(), beat = calm.matches ? .7 : .5 + .5 * Math.sin(now * 2.6), g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) / 2);
+  g.addColorStop(0, 'rgba(255,70,50,0)'); g.addColorStop(1, `rgba(255,70,50,${.24 + .3 * beat})`); ctx.fillStyle = g; ctx.fillRect(0, 0, innerWidth, h);
   const f = 17, chip = data.heat.chip, text = `Mac is hot${chip == null ? '' : ', ' + Math.round(chip) + '°C'}`;
   ctx.font = `600 ${f}px ${HEAD}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const tw = ctx.measureText(text).width, sw = tw + 58, sx = clamp(x + w / 2, sw / 2 + 12, viewW() - sw / 2 - 12) - sw / 2, sy = clamp(here.halls.length ? toY((here.halls[0] + 1) * T) - 19 : y + 12, here === world ? 12 : 58, innerHeight - 60);
+  const tw = ctx.measureText(text).width, sw = tw + 58, sx = clamp(w / 2, sw / 2 + 12, viewW() - sw / 2 - 12) - sw / 2, sy = clamp(here.halls.length ? toY((here.halls[0] + 1) * T) - 19   : 12, here === world ? 12 : 14 + 42 * (data.agents.some(a => a.status === 'waiting') + !learned), innerHeight - 60);
   pill(sx, sy, sw, 38, 19, RED); ctx.fillStyle = `rgba(13,13,12,${.45 + .55 * beat})`; ctx.beginPath(); ctx.arc(sx + 23, sy + 19, 6, 0, 7); ctx.fill();
   ctx.fillStyle = K; ctx.fillText(text, sx + 39, sy + 19.5);
 }
@@ -292,12 +333,12 @@ function tags() {
   const top = b => b.id === selected || b.id === hover ? 1 : 0, list = [...bots.values()].filter(b => b.place === here.id).sort((a, b) => top(a) - top(b) || a.y - b.y);
   for (const b of list) {
     const focus = top(b), on = b.id === selected, still = !b.path.length, x = toX(b.x), dot = b.status === 'working' ? LIME : b.status === 'waiting' ? AMBER : '#8f8b7d';
-    if (b.status === 'waiting' && still) {
+    if (b.status === 'waiting' && still && !(b.meet && b.place === 'meeting')) {
       const f = clamp(cam.z * 6, 10, 14); tag(x, toY(b.y + 3) + f * 2.75 + 6, b.name, '#b56a00', { sub: b.text, card: !on, on, tip: true, max: focus ? 260 : 62 * cam.z });
     } else if (b.desk >= 0 && still) tag(x, toY(b.y - 53), b.name, dot, { sub: focus || cam.z >= 1.5 ? b.text : '', on, max: focus ? 280 : 62 * cam.z });
-    else tag(x, toY(b.y - (b.seated ? 33 : 36)), b.name, dot, { sub: focus ? b.text : '', on, max: focus ? 280 : 72 * cam.z });
+    else tag(x, toY(b.y - (b.seated ? 33 : 36)), b.name, dot, { sub: focus ? b.text : '', on, max: focus ? 280 : (b.meet && b.place === 'meeting' ? 34 : 72) * cam.z });
   }
-  yourTags();
+  if (here.id === you.place) yourTags();
 }
 
 // ---------- List and card ----------
@@ -310,24 +351,7 @@ function resetText(ms) {
   const d = new Date(ms), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
   return `Resets ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : d.toLocaleDateString([], { weekday: 'long' })} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
-function drawUsage() {
-  const u = data.usage, out = []; if (!u) return $('usage').replaceChildren();
-  for (const l of u.limits) {
-    const box = el('div', 'lim ' + (expired(l) ? '' : level(l.percent))), top = el('div', 'top'), track = el('div', 'track'), fill = el('i');
-    top.append(el('span', '', l.label), el('b', '', expired(l) ? '' : Math.round(l.percent) + '%')); fill.style.width = expired(l) ? 0 : clamp(l.percent, 0, 100) + '%'; track.append(fill);
-    box.append(top, track, el('p', '', expired(l) ? 'Has reset. New figure comes when Claude next runs' : l.resets ? resetText(l.resets) : '')); out.push(box);
-  }
-  if (!u.limits.length) out.push(el('p', '', 'No plan limits saved on this Mac yet'));
-  const p = el('p'); if (u.today == null) p.textContent = 'Counting today’s tokens…'; else p.append(el('b', '', short(u.today)), ' tokens today');
-  if (u.fetched && Date.now() - u.fetched > 36e5) p.append(`. Limits from ${ago(u.fetched)} ago`);
-  out.push(p); $('usage').replaceChildren(...out);
-}
-const HEAT = ['Normal', 'Warm', 'Hot', 'Very hot'], heatColour = () => hot ? RED : data.heat?.level === 1 ? AMBER : LIME;
-function drawHeat() {
-  const h = data.heat; if (!h) return $('heat').replaceChildren();
-  const s = el('span'); s.append('Mac ', el('b', '', h.chip == null ? '' : Math.round(h.chip) + '°C'), h.battery == null ? '' : `  Battery ${Math.round(h.battery)}°C`); s.style.whiteSpace = 'pre';
-  $('heat').replaceChildren(s, el('span', 'l' + (hot ? 2 : h.level), HEAT[hot && h.level < 2 ? 2 : h.level]));
-}
+const heatColour = () => hot ? RED : data.heat?.level === 1 ? AMBER : LIME; // the rings are in panels.js
 // T-shirt key, with only the teams that are in the office
 function drawTeams() {
   const n = {}; for (const a of data.agents) { const t = teamOf(a); n[t] = (n[t] || 0) + 1; }
@@ -341,15 +365,15 @@ let listKey = '';
 function drawList() {
   if (data.heat) for (const k of ['chip', 'battery']) if (data.heat[k] != null) data.heat[k] = Math.round(data.heat[k]);
   const where = a => { const b = bots.get(a.id); return b && b.place !== 'office' && a.status === 'idle' && b.place !== 'street' ? `On a break, ${PLACES[b.place].toLowerCase()}` : a.text; };
-  const key = JSON.stringify([data, selected, data.agents.map(where), Date.now() / 30000 | 0]);
+  const key = JSON.stringify([{ ...data, machine: 0, heat: 0 }, selected, data.agents.map(where), Date.now() / 30000 | 0]);
   if (key === listKey || pressing) return; listKey = key;
   const n = s => s === 'all' ? data.agents.length : data.agents.filter(a => a.status === s).length;
   $('counts').replaceChildren(...[['all', 'Agents'], ['working', 'Working'], ['waiting', 'Need you'], ['idle', 'On a break']].map(([s, l]) => { const d = el('div', !n(s) ? '' : s === 'waiting' ? 'hot' : s === 'working' ? 'live' : ''); d.append(el('b', '', n(s)), l); return d; }));
-  drawUsage(); drawHeat(); drawTeams();
+  drawUsage(); drawTeams();
   const out = [], focus = document.activeElement?.dataset?.id;
   const rank = p => Math.min(3, ...data.agents.filter(a => a.project === p.id).map(a => ({ waiting: 0, working: 1, idle: 2 })[a.status]));
   for (const p of [...data.projects].sort((a, b) => rank(a) - rank(b))) {
-    const h = el('h2'); h.append(el('span', '', p.name)); for (const s of p.servers) { const b = el('button', 'port', s.cmd + ' :' + s.port); b.dataset.port = s.port; b.title = `Open http://localhost:${s.port}`; b.onclick = () => openPort(s.port); h.append(b); } h.title = p.path; out.push(h); if (p.today) out.push(el('div', 'spent', short(p.today) + ' tokens today'));
+    const h = el('h2'); h.append(el('span', '', p.name)); for (const s of p.servers) { const b = el('button', 'port', s.cmd + ' :' + s.port); b.dataset.port = s.port; b.title = `Open http://localhost:${s.port}`; b.onclick = () => openPort(s.port); h.append(b); } h.title = p.path; out.push(h); const won = S.trophies[p.id] || 0, spent = [p.today && short(p.today) + ' tokens today', won && won + (won === 1 ? ' trophy' : ' trophies')].filter(Boolean).join(', '); if (spent) out.push(el('div', 'spent', spent));
     const mine = data.agents.filter(a => a.project === p.id);
     for (const a of mine.filter(a => !a.parent)) for (const x of [a, ...mine.filter(s => s.parent === a.id)]) {
       const r = el('button', `row ${x.status} ${x.kind} ${x.id === selected ? 'sel' : ''}`); r.dataset.id = x.id;
@@ -357,20 +381,25 @@ function drawList() {
     }
     if (!mine.length) out.push(el('div', 'none', 'Server running, no agents'));
   }
-  if (!data.projects.length) out.push(el('div', 'none', 'The office is empty. Start a Claude Code session and someone will walk in.'));
+  if (!data.projects.length && !data.issues?.length) out.push(el('div', 'none', 'The office is empty. Start a Claude Code session and someone will walk in.'));
   const keep = $('rows').scrollTop; $('rows').replaceChildren(...out); $('rows').scrollTop = keep;
   if (focus) document.querySelector(`[data-id="${CSS.escape(focus)}"]`)?.focus();
 }
+let cardFor = null;
 function drawCard() {
   const a = data.agents.find(a => a.id === selected), c = $('card'); c.classList.toggle('on', !!a); if (!a) return;
   const p = data.projects.find(p => p.id === a.project), boss = data.agents.find(o => o.id === a.parent);
   const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Close'); x.onclick = () => pick(null);
-  const state = { working: 'Working', waiting: 'Needs you', idle: 'On a break' }[a.status];
+  const state = { working: 'Working', waiting: 'Needs you', idle: a.paused ? 'Paused' : 'On a break' }[a.status];
   const o = el('button', 'open', 'Show project in Finder'); o.onclick = () => window.webkit?.messageHandlers?.office?.postMessage({ type: 'reveal', path: p.path });
   const b = bots.get(a.id), far = b && b.place !== you.place, walk = el('button', 'open', far ? `Go to ${b.place === 'office' ? 'the office' : 'the ' + PLACES[b.place].toLowerCase()}` : ''); walk.onclick = () => visit(b.place);
-  c.replaceChildren(x, el('h3', '', a.name), el('p', '', p ? p.name : ''), el('p', 'now', a.text), el('p', '', `${state}, ${ago(a.since) === 'now' ? 'just now' : 'for ' + ago(a.since)}`),
+  if (cardFor === a.id && c.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // typing a name
+  const mine = a.tool === 'Claude' && a.kind === 'lead', ask = el('button', 'open', 'Read and write prompts'); ask.onclick = () => chatOpen(a.id);
+  const halt = el('button', 'open', a.paused ? 'Resume' : 'Pause'); halt.onclick = () => { halt.disabled = true; tellApp({ type: a.paused ? 'resume' : 'pause', id: a.id }); };
+  cardFor = a.id; const chat = el('button', 'open', 'Talk'); chat.onclick = () => talkTo(b);
+  c.replaceChildren(x, el('h3', '', a.name), ...(a.task !== a.name ? [el('p', '', a.task)] : []), el('p', '', p ? p.name : ''), el('p', 'now', a.text), el('p', '', `${state}, ${ago(a.since) === 'now' ? 'just now' : 'for ' + ago(a.since)}`),
     el('p', '', `Team: ${TEAMS[teamOf(a)][0]}`), el('p', '', a.kind === 'sub' ? `${a.type} agent${boss ? ', helping “' + boss.name + '”' : ''}` : a.tool === 'Codex' ? 'Codex session' : `Claude Code${a.app ? ' in ' + a.app : ''}`),
-    ...(a.today ? [el('p', '', `${short(a.today)} tokens today${a.kind === 'lead' ? ', with helpers' : ''}`)] : []), ...(a.context ? [el('p', '', `${short(a.context)} tokens in memory now`)] : []), ...(far ? [walk, ' '] : []), o);
+    ...(a.today ? [el('p', '', `${short(a.today)} tokens today${a.kind === 'lead' ? ', with helpers' : ''}`)] : []), ...(a.context ? [el('p', '', `${short(a.context)} tokens in memory now`)] : []), nameField(a), ...(mine ? [ask, ' ', halt, ' '] : []), ...(far ? [walk, ' '] : b ? [chat, ' '] : []), o);
 }
 function pick(id, pan) {
   selected = id; const b = bots.get(id);
@@ -380,38 +409,52 @@ function pick(id, pan) {
 function toggleList() { const off = document.body.classList.toggle('nolist'); $('tog').textContent = off ? 'Show list' : 'Hide list'; if (!userMoved) fit(); }
 
 // ---------- Input ----------
-function botAt(mx, my) { let hit = null, y = -1; for (const b of bots.values()) if (b.place === you.place && Math.abs(mx - toX(b.x)) < 12 * cam.z && my > toY(b.y - 36) && my < toY(b.y + 6) && b.y > y) { hit = b.id; y = b.y; } return hit; }
+function botAt(mx, my) {
+  let hit = null, low = -1e9; if (!here) return null;
+  for (const b of bots.values()) {
+    if (b.place !== you.place && !(joined(b.place) && joined(you.place)) || roofed(b.place)) continue;
+    const [a, c] = b.place === you.place ? [0, 0] : shift(b.place, you.place), x = b.x + a, y = b.y + c;
+    if (Math.abs(mx - toX(x)) < 12 * cam.z && my > toY(y - 36) && my < toY(y + 6) && y > low) { hit = b.id; low = y; }
+  }
+  return hit;
+}
 function zoom(k, mx = viewW() / 2, my = viewH() / 2) {
   const wx = (mx - viewW() / 2) / cam.z + cam.x, wy = (my - viewH() / 2) / cam.z + cam.y;
   cam.z = clamp(cam.z * k, CONFIG.minZoom, CONFIG.maxZoom); cam.x = wx - (mx - viewW() / 2) / cam.z; cam.y = wy - (my - viewH() / 2) / cam.z; userMoved = true;
 }
 let drag = null;
+const roam = () => { if (!joined(here.id)) return [0, 0, here.w * T, here.h * T]; const [a, b] = shift('street', here.id), [x0, y0, x1, y1] = townBounds(); return [x0 + a, y0 + b, x1 + a, y1 + b]; };
 canvas.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; canvas.setPointerCapture(e.pointerId); };
 canvas.onpointermove = e => {
-  if (!drag) { hover = botAt(e.clientX, e.clientY); hoverPort = hover ? null : portAt(e.clientX, e.clientY); canvas.style.cursor = hover || hoverPort ? 'pointer' : ''; return; }
+  if (!drag) { hover = botAt(e.clientX, e.clientY); hoverPort = hover ? null : portAt(e.clientX, e.clientY); hoverDesk = !hover && !hoverPort && deskAt(e.clientX, e.clientY); canvas.title = hoverDesk ? 'Your computer (C)' : ''; canvas.style.cursor = hover || hoverPort || hoverDesk ? 'pointer' : ''; return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = userMoved = true; cam.x = clamp(drag.cx - dx / cam.z, 0, here.w * T); cam.y = clamp(drag.cy - dy / cam.z, 0, here.h * T); }
+  if (drag.moved || Math.hypot(dx, dy) > 4) { drag.moved = userMoved = true; const [x0, y0, x1, y1] = roam(); cam.x = clamp(drag.cx - dx / cam.z, x0, x1); cam.y = clamp(drag.cy - dy / cam.z, y0, y1); }
 };
-canvas.onpointerup = e => { if (drag && !drag.moved) { const b = botAt(e.clientX, e.clientY), port = b ? null : portAt(e.clientX, e.clientY); if (port) openPort(port); else { pick(b); if (!b) walkTo(e.clientX, e.clientY); } } drag = null; };
+canvas.onpointerup = e => { if (drag && !drag.moved) { const b = botAt(e.clientX, e.clientY), port = b ? null : portAt(e.clientX, e.clientY); if (port) openPort(port); else if (!b && deskAt(e.clientX, e.clientY)) openComputer(); else { pick(b); if (!b) walkTo(e.clientX, e.clientY); } } drag = null; };
 canvas.onpointercancel = () => { drag = null; }; canvas.onpointerleave = () => { hover = hoverPort = null; };
 // Leave the list alone while it is being pressed, or the click would be lost
 let pressing = false;
 $('rows').addEventListener('pointerdown', () => { pressing = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { pressing = false; }));
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .003)), e.clientX, e.clientY); }, { passive: false });
-$('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit; $('desk').onclick = () => { $('desk').blur(); visit('office', true); }; $('tog').onclick = toggleList;
-addEventListener('keydown', e => { if (e.key === 'Escape') pick(null); });
+$('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit; $('desk').onclick = () => { $('desk').blur(); visit('office', true); }; $('tog').onclick = toggleList; $('call').onclick = () => callMeeting(); $('sound').onclick = () => { $('sound').blur(); toggleSound(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !bookOpen() && !libOpen() && !hrOpen() && !playing()) pick(null); });
 addEventListener('resize', () => { if (!userMoved) fit(); });
 
 let last = 0;
+const lively = () => !!(roofMoves() || fade || drag || gliding || held.size || you.path.length || you.moving) || [...bots.values()].some(b => b.path.length && (b.place === you.place || joined(you.place)));
 function frame(t) {
   requestAnimationFrame(frame);
-  if (t - last < 30) return; // about 30 frames a second is plenty, and easy on the battery
+  if (t - last < (playing() ? 14 : hot ? 95 : saving || !lively() ? 62 : 30)) return; // 30 frames a second while somebody walks, 15 otherwise, 10 on a hot Mac so the office does not add to the heat
   const dt = Math.min(.1, (t - last) / 1000); last = t; now += dt;
-  if (world) step(dt);
+  if (world) { step(dt); glide(dt); }
   draw();
 }
 requestAnimationFrame(frame);
 for (const f of [`600 14px ${HEAD}`, `500 14px ${BODY}`, `600 14px ${BODY}`, `500 12px ${MONO}`]) document.fonts.load(f);
 // macOS pauses animation while the window is covered. Draw on each update then, so it is never blank or stale when it reappears.
 function refresh(next) { update(next); if (world && performance.now() - last > 1000) { step(.1); draw(); } }
-window.office = { you, visit, update: refresh, fit, toggleList, bots };
+// Pressed a notification: go to the agent, at your desk if it is waiting there
+function goto(id) { const b = bots.get(id); if (!b) return; if (b.place !== you.place || b.mode === 'waiting') visit(b.mode === 'waiting' ? 'office' : b.place, b.mode === 'waiting'); pick(id, true); }
+let heard = Date.now(); // when the app last sent news
+const silent = () => !hidden && Date.now() - heard > 20000;
+window.office = { you, visit, update: refresh, fit, toggleList, bots, goto, restore: json => { restore(json); hook('drawPurse'); soundButton(); }, power: (h, s) => { hidden = h; saving = s; if (h) cityRest(); }, book: tab => openBook(tab), silent };

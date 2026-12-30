@@ -1,5 +1,8 @@
 .DS_Store
 # built by build.sh
 build/Agent Office.app/
+build/*.dmg
 build/AppIcon.iconset/
 build/icon-tool
+# fetched by get-voices.sh
+Voices/

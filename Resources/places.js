@@ -1,8 +1,9 @@
 'use strict';
 // The places you can walk to. Each one is built the first time somebody goes there.
-const PLACES = { office: 'Office', meeting: 'Meeting room', games: 'Game room', street: 'Street', cafe: 'Café', gym: 'Gym', park: 'Park' };
-const PARENT = { meeting: 'office', games: 'office', street: 'office', cafe: 'street', gym: 'street', park: 'street' };
-const BREAKS = ['cafe', 'games', 'gym', 'park']; // where agents on a break may go
+const PLACES = { office: 'Office', meeting: 'Meeting room', games: 'Game room', street: 'Street', cafe: 'Café', gym: 'Gym', park: 'Park', roof: 'Rooftop', hr: 'HR' };
+const PARENT = { meeting: 'office', games: 'office', street: 'office', cafe: 'street', gym: 'street', park: 'street', roof: 'office', hr: 'meeting' };
+// where agents on a break may go
+function breaks() { return ['cafe', 'games', 'gym', 'park'].concat(typeof S !== 'undefined' && S.owned?.includes('roof') ? 'roof' : []); }
 const built = {};
 const place = id => id === 'office' ? world : built[id] ||= BUILD[id]();
 // The next place on the way from one place to another
@@ -23,6 +24,16 @@ Object.assign(F, {
     p(LINE, 0, 0, 132, 40); p('#7d6246', 1, 1, 130, 28); p('#96785a', 1, 1, 130, 2); p('#6d553c', 1, 14, 130, 1); p('#5b4631', 1, 29, 130, 10);
     [14, 48, 84].forEach(x => { p('#24241f', x, 6, 16, 9); p('#4d4e46', x + 1, 7, 14, 7); p(INK, x + 22, 7, 6, 8); }); p('#d9a441', 116, 8, 5, 5); [30, 66, 100].forEach(x => { p(INK, x, 19, 7, 7); p('#8f8b7d', x + 1, 21, 4, 1); });
   }),
+  mchair: lazy(20, 26, p => { p(LINE, 2, 0, 16, 19); p('#3f4a38', 3, 1, 14, 17); p('#566549', 3, 1, 14, 2); p(LIME, 3, 4, 1, 10); p('#334030', 9, 4, 2, 12); p(LINE, 8, 18, 4, 5); p(LINE, 3, 22, 14, 3); p('#4d4e46', 4, 22, 12, 1); }),
+  boss: lazy(26, 34, p => { p(LINE, 2, 0, 22, 27); p(LINE, 0, 12, 26, 11); p('#5b3d28', 3, 1, 20, 25); p('#7a563b', 3, 1, 20, 3); p('#8d6848', 6, 5, 6, 8); p('#8d6848', 14, 5, 6, 8); p('#46301f', 1, 13, 4, 9); p('#46301f', 21, 13, 4, 9); p('#e8a93a', 12, 2, 2, 2); p(LINE, 11, 26, 4, 5); p(LINE, 4, 30, 18, 4); p('#8b8f90', 5, 31, 16, 1); }),
+  board: lazy(184, 62, p => { // the long table
+    const oval = (c, o, y0, h) => { for (let y = 0; y < h; y++) { const q = Math.min(y, h - 1 - y), n = q < 9 ? Math.round((9 - q) * (9 - q) / 7) : 0; p(c, o + n, y0 + y, 184 - 2 * (o + n), 1); } };
+    oval(LINE, 0, 0, 60); oval('#4a3423', 1, 8, 51); oval(LINE, 1, 1, 48); oval('#8a6444', 2, 1, 46); oval('#9d7552', 3, 2, 42); for (let x = 14; x < 170; x += 23) p('#8f6a49', x, 6 + x % 5, 17, 1); for (let x = 20; x < 166; x += 31) p('#8f6a49', x, 34 + x % 4, 21, 1); p('#b58d66', 14, 2, 156, 1);
+    p('#6f9a3a', 44, 21, 96, 6); p('#24241f', 45, 22, 94, 4); // a strip of plants and the speaker phone
+    for (let x = 48; x < 80; x += 6) { p('#2f4a20', x, 17, 5, 7); p('#5d8f38', x + 1, 17, 3, 3); } for (let x = 106; x < 136; x += 6) { p('#2f4a20', x, 17, 5, 7); p('#5d8f38', x + 1, 17, 3, 3); } p(LINE, 85, 17, 16, 13); p('#4d4e46', 86, 18, 14, 11); p('#33342e', 89, 20, 8, 5); p(LIME, 92, 26, 2, 1);
+    [22, 54, 86, 118, 150].forEach((x, i) => { p(LINE, x, 5, 14, 9); p('#8b8f90', x + 1, 6, 12, 7); p('#b6babb', x + 1, 6, 12, 1); p(INK, x + 17, 6, 5, 5); p('#5d3a20', x + 18, 7, 3, 2); p(LINE, x, 32, 14, 10); p('#24241f', x + 1, 33, 12, 6); p(i % 2 ? '#6f9a3a' : '#4f8fe0', x + 2, 34, 8, 1); p('#8b8f90', x + 1, 39, 12, 2); if (i % 2) { p(INK, x + 17, 33, 7, 8); p('#8f8b7d', x + 18, 35, 5, 1); p('#8f8b7d', x + 18, 37, 4, 1); } });
+    p(INK, 168, 19, 7, 9); p('#8f8b7d', 169, 21, 5, 1); p('#e8a93a', 8, 22, 4, 4);
+  }),
   arcade: lazy(28, 50, p => { p(LINE, 0, 0, 28, 50); p('#4b3a78', 1, 1, 26, 48); p('#6a55a4', 1, 1, 26, 2); p('#d9a441', 3, 4, 22, 5); p('#24241f', 3, 11, 22, 17); p('#33342e', 2, 30, 24, 7); p(RED, 6, 32, 3, 3); p(LIME, 14, 32, 2, 2); p(AMBER, 18, 32, 2, 2); p('#3b2d60', 3, 39, 22, 9); p('#d9a441', 12, 42, 4, 3); }),
   vending: lazy(28, 50, p => { p(LINE, 0, 0, 28, 50); p('#a33b32', 1, 1, 26, 48); p('#c85a4e', 1, 1, 26, 2); p('#1d201b', 3, 5, 16, 32); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) p([LIME, AMBER, INK, '#4f8fe0'][(r + c) % 4], 5 + c * 5, 7 + r * 8, 3, 5); p('#24241f', 21, 10, 4, 7); p(LIME, 22, 11, 2, 1); p('#24241f', 4, 40, 18, 5); }),
   pingpong: lazy(82, 42, p => { p(LINE, 0, 4, 82, 30); p('#2f6a5c', 1, 5, 80, 24); p('#dfe3e6', 1, 5, 80, 1); p('#dfe3e6', 1, 28, 80, 1); p('#dfe3e6', 1, 5, 1, 24); p('#dfe3e6', 80, 5, 1, 24); p('#6fa396', 1, 16, 80, 1); p('#1f4b41', 1, 29, 80, 4); p(LINE, 39, 0, 4, 32); p('#dfe3e6', 40, 1, 2, 28); [5, 73].forEach(x => p(LINE, x, 34, 4, 8)); }),
@@ -40,17 +51,22 @@ Object.assign(F, {
   }),
   bush: lazy(30, 20, p => { p(LINE, 3, 0, 24, 20); p(LINE, 0, 5, 30, 14); p('#2f4a20', 4, 1, 22, 17); p('#2f4a20', 1, 6, 28, 12); p('#446b2b', 5, 2, 9, 7); p('#446b2b', 16, 5, 10, 6); p('#e0699f', 8, 5, 2, 2); p('#f3e2b8', 19, 8, 2, 2); p('#e0699f', 13, 12, 2, 2); }),
   lamp: lazy(16, 66, p => { p(LINE, 6, 10, 4, 54); p('#4d4e46', 7, 10, 2, 53); p(LINE, 4, 61, 8, 5); p(LINE, 2, 0, 12, 12); p('#ffe9b8', 3, 1, 10, 9); p('#fff6df', 5, 2, 4, 5); }),
+  telescope: lazy(26, 40, p => {
+    p(LINE, 11, 14, 4, 24); [[7, 20], [5, 27], [3, 34]].forEach(([x, y]) => { p(LINE, x, y, 4, 7); p(LINE, 22 - x, y, 4, 7); p('#7d6246', x + 1, y, 2, 6); p('#7d6246', 23 - x, y, 2, 6); });
+    [[1, 12], [5, 9], [9, 6], [13, 3], [17, 0]].forEach(([x, y]) => p(LINE, x, y, 9, 9)); [[2, 13], [6, 10], [10, 7], [14, 4], [18, 1]].forEach(([x, y]) => { p('#d9d2c2', x, y, 7, 7); p('#a59d8a', x, y + 5, 7, 2); }); p('#4f8fe0', 22, 2, 3, 4); p('#6f9a3a', 10, 13, 6, 3);
+  }),
+  firepit: lazy(36, 26, p => { p(LINE, 2, 6, 32, 20); p(LINE, 0, 9, 36, 14); p('#6b665a', 3, 7, 30, 17); p('#6b665a', 1, 10, 34, 12); p('#8b8473', 3, 7, 30, 2); p('#24211b', 6, 10, 24, 8); p('#7a3a1c', 9, 13, 18, 4); for (let x = 5; x < 32; x += 8) p('#57534a', x, 19, 1, 4); }),
+  planter: lazy(50, 28, p => { p(LINE, 0, 13, 50, 15); p('#7d6246', 1, 14, 48, 12); p('#96785a', 1, 14, 48, 2); p('#5b4631', 1, 20, 48, 1); for (let i = 0; i < 6; i++) { const x = 2 + i * 8, h = (i * 5) % 6; p(LINE, x - 1, 3 + h, 9, 12 - h); p('#2f4a20', x, 4 + h, 7, 10 - h); p('#446b2b', x + 1, 5 + h, 4, 4); p(['#e0699f', '#f3e2b8', '#9b78dc'][i % 3], x + 3, 4 + h, 2, 2); } }),
   fountain: lazy(66, 50, p => { p(LINE, 2, 22, 62, 28); p(LINE, 0, 26, 66, 20); p('#8b8f8a', 3, 23, 60, 25); p('#a9ada7', 3, 23, 60, 3); p('#35606f', 6, 28, 54, 12); p('#4b8194', 6, 28, 54, 2); p(LINE, 27, 6, 12, 28); p('#8b8f8a', 28, 7, 10, 26); p(LINE, 20, 4, 26, 7); p('#a9ada7', 21, 5, 24, 5); }),
 });
-const CARS = ['#c1ff72', '#d65246', '#4f8fe0', '#e6dcc6'].map(c => lazy(60, 30, p => { p('rgba(0,0,0,.35)', 4, 26, 52, 4); p(LINE, 0, 11, 60, 14); p(LINE, 12, 0, 34, 14); p(c, 1, 12, 58, 11); p(c, 13, 1, 32, 12); p('#1d2a30', 16, 4, 12, 8); p('#1d2a30', 31, 4, 12, 8); p('rgba(0,0,0,.25)', 1, 19, 58, 4); p('#ffe9b8', 56, 14, 3, 4); p(RED, 1, 14, 2, 4); [9, 41].forEach(x => { p(LINE, x, 19, 11, 10); p('#8b8f90', x + 3, 22, 5, 4); }); }));
 // Moves an item forward or back in the drawing order
-const SORT = { sofa: -12, bench: -12, beanbag: -9, stool: -6, treadmill: -26, mydesk: 2 };
+const SORT = { sofa: -12, bench: -12, beanbag: -9, stool: -6, mchair: -7, boss: -7, treadmill: -26, mydesk: 2 };
 
 // ---------- Building helpers ----------
 function shell(id, BW, BH) {
   const w = BW + 2, h = BH + 2, solid = new Uint8Array(w * h).fill(1);
   const fill = v => (x, y, ww, hh) => { for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) solid[j * w + i] = v; };
-  const me = { id, w, h, solid, bx: 1, by: 1, BW, BH, rooms: {}, items: [], spots: [], halls: [], doors: [], signs: [], lights: [], npcs: [], open: fill(0), block: fill(1) };
+  const me = { id, w, h, solid, bx: 1, by: 1, BW, BH, rooms: {}, items: [], spots: [], halls: [], doors: [], signs: [], lights: [], npcs: [], windows: [], open: fill(0), block: fill(1) };
   me.put = (kind, x, y, ww = 1, hh = 1) => { me.items.push({ kind, x, y, w: ww, h: hh }); me.block(x, y, ww, hh); };
   me.spot = (x, y, dir, more) => me.spots.push({ x, y, dir, ...more });
   me.stool = (x, y, dir) => { me.put('stool', x, y); me.spot(x, y, dir, { sit: true }); };
@@ -71,6 +87,7 @@ function indoor(id, BW, BH, paint) {
   return me;
 }
 const frame_ = (p, x, y, w, h, c) => { p(LINE, x, y, w, h); p(c, x + 1, y + 1, w - 2, h - 2); };
+// The glass inside each one is painted live by sky.js
 function nightWindow(p, x, y, w, h) { frame_(p, x, y, w, h, '#8b8473'); p('#1b2433', x + 3, y + 3, w - 6, h - 6); for (let i = x + 5; i < x + w - 8; i += 7) { const t = 5 + (i * 7) % 11; p('#111722', i, y + h - 3 - t, 6, t); if (i % 2) p('#d9c58f', i + 2, y + h - t, 1, 1); } p('#8b8473', x + (w >> 1) - 1, y + 2, 2, h - 4); }
 
 const BUILD = {
@@ -80,27 +97,46 @@ const BUILD = {
       for (const [x, w] of [[106, 34], [144, 30]]) { frame_(p, x, 28, w, 28, '#1d1e1a'); p('#8a6c4c', x, 28, w, 1); for (let i = 0; i < 4; i++) { p(i ? '#cfc8b8' : LIME, x + 4, 33 + i * 5, 12 + (i * 5) % 8, 1); p(AMBER, x + w - 8, 33 + i * 5, 4, 1); } }
       nightWindow(p, 234, 27, 58, 30); nightWindow(p, 302, 27, 58, 30); b.rug(13 * T, 6 * T - 4, 9 * T, 40); b.rug(3 * T, 10 * T, 6 * T, 44); b.rug(13 * T, 10 * T, 9 * T, 44);
     });
-    addDoor(me, 'street', 'bottom', 11);
+    addDoor(me, 'street', 'top', 11);
     me.put('bar', 2, 6, 8); me.block(2, 4, 9, 2); me.put('plant', 10, 6);
     [4, 7].forEach(x => me.spot(x, 7, 'up', { act: 'coffee' }));
     [[14, 7], [19, 7], [14, 11], [19, 11], [5, 11]].forEach(([x, y]) => me.table(x, y));
-    me.put('tallplant', 23, 4); me.put('plant', 2, 14); me.put('plant', 23, 14); me.put('shelf', 12, 4, 2);
+    me.windows = [[234, 27, 58, 30], [302, 27, 58, 30]];
+    me.put('tallplant', 23, 4); me.put('plant', 2, 14); me.put('plant', 23, 14); me.put('plant', 14, 4);
     me.npcs.push({ id: 'barista', name: 'Barista', look: { team: 'staff', skin: 1, hair: 3, cut: 3, legs: 1, glasses: false, beard: false }, ...{ x: 5 * T + 8, y: 5 * T + 14 }, dir: 'down', path: [], phase: 0 });
     me.lights = [[6, 8], [15, 7], [20, 7], [15, 12], [20, 12], [6, 12]]; me.paint(); return me;
   },
   meeting() {
-    const me = indoor('meeting', 20, 14, (b, p, g, { L, R, top, end }) => {
-      b.carpet(L, top, R, end); b.wall(L, 22, R - L); b.rug(4 * T, 6 * T - 8, 12 * T + 8, 82);
-      frame_(p, 128, 25, 76, 36, '#24241f'); p('#1a2411', 130, 27, 72, 31); // screen
-      frame_(p, 232, 26, 66, 34, '#e6e1d4'); [['#6f9a3a', 236, 31, 22], ['#8f8b7d', 236, 36, 30], ['#8f8b7d', 236, 41, 18], ['#d65246', 272, 32, 14], ['#4f8fe0', 272, 46, 18]].forEach(([c, x, y, w]) => p(c, x, y, w, 2)); frame_(p, 274, 36, 16, 8, '#e6e1d4');
+    const me = indoor('meeting', 26, 16, (b, p, g, { L, R, top, end }) => {
+      b.boards(L, top, R, end, ['#5b4735', '#624d3a', '#554231', '#67523e']); b.wall(L, 22, R - L);
+      for (const [x0, x1] of [[L, 142], [306, R]]) for (let x = x0; x < x1; x += 5) { p('#6d543d', x, 27, 4, 38); p('#836750', x, 27, 1, 38); p('#3a2c20', x + 4, 27, 1, 38); } // oak slats
+      p('#23241f', 142, 27, 164, 38); p('#2d2e28', 142, 27, 164, 1); p(LIME, L, 26, R - L, 1); g.fillStyle = 'rgba(193,255,114,.1)'; g.fillRect(L, 27, R - L, 5); p('#3a2c20', L, 65, R - L, 2);
+      frame_(p, 148, 28, 152, 35, '#0f100d'); // screen, painted live
+      frame_(p, 92, 29, 44, 32, '#ece7da'); [['#e8a93a', 96, 33], ['#e0699f', 105, 34], ['#78d3c8', 114, 32], ['#a9e25c', 123, 35], ['#83b5f2', 98, 43], ['#e8a93a', 124, 45]].forEach(([c, x, y]) => { p(c, x, y, 7, 7); p('rgba(0,0,0,.3)', x + 1, y + 2, 5, 1); p('rgba(0,0,0,.3)', x + 1, y + 4, 3, 1); }); p('#8f8b7d', 108, 46, 12, 1); p('#d65246', 108, 50, 9, 1); p('#4f8fe0', 97, 54, 20, 1);
+      nightWindow(p, 314, 28, 48, 33); nightWindow(p, 370, 28, 48, 33);
+      const X = 5 * T + 4, Y = 6 * T, W = 17 * T - 8, H = 6 * T + 12; p('#22261f', X, Y, W, H); p('#6f9a3a', X + 2, Y + 2, W - 4, H - 4); p('#2b3027', X + 3, Y + 3, W - 6, H - 6); for (let y = Y + 6; y < Y + H - 6; y += 6) for (let x = X + 6 + (y / 6 % 2 | 0) * 6; x < X + W - 8; x += 12) p('#333a2e', x, y, 4, 2); p('#4d5f3a', X + 8, Y + 8, W - 16, 1); p('#4d5f3a', X + 8, Y + H - 9, W - 16, 1);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(8 * T - 4, 9 * T, 11 * T + 10, 2 * T + 8);
     });
-    addDoor(me, 'office', 'right', 8);
-    me.screen = [130, 27];
-    for (const x of [7, 9, 11, 13]) { me.put('stool', x - 1, 6); me.spot(x - 1, 6, 'down', { sit: true }); me.items.push({ kind: 'chairup', x: x - 1, y: 9, w: 1, h: 1 }); me.block(x - 1, 9, 1, 1); me.spot(x - 1, 9, 'up', { tuck: true }); }
-    me.put('bigtable', 6, 7, 8, 2); me.stool(4, 8, 'right'); me.stool(15, 8, 'left');
-    me.put('tallplant', 2, 4); me.put('tallplant', 19, 4); me.put('plant', 2, 13); me.put('plant', 19, 13); me.put('cooler', 6, 4);
-    me.spot(6, 5, 'up', { act: 'water' });
-    me.lights = [[7, 8], [13, 8]]; me.paint(); return me;
+    addDoor(me, 'office', 'right', 8); addDoor(me, 'hr', 'left', 11);
+    me.screen = [149, 29]; me.windows = [[314, 28, 48, 33], [370, 28, 48, 33]];
+    for (const x of [9, 11, 13, 15, 17]) { me.put('mchair', x, 7); me.spot(x, 7, 'down', { sit: true }); me.items.push({ kind: 'chairup', x, y: 11, w: 1, h: 1 }); me.block(x, 11, 1, 1); me.spot(x, 11, 'up', { tuck: true }); }
+    me.put('board', 8, 8, 11, 3); me.put('mchair', 7, 9); me.spot(7, 9, 'right', { sit: true });
+    me.put('boss', 19, 9); me.spot(19, 9, 'left', { sit: true, act: 'boss' });
+    for (const y of [13, 14, 15]) for (let x = 4; x < 24; x += 2) me.spot(x + y % 2, y, 'up', { stand: true }); // room for everybody else
+    me.put('counter', 2, 4, 4); me.spot(3, 5, 'up', { act: 'coffee' }); me.put('tallplant', 25, 4); me.put('tallplant', 2, 15); me.put('tallplant', 25, 15); me.put('plant', 2, 8);
+    me.lights = [[9, 8], [14, 8], [18, 8], [6, 13], [14, 14], [21, 13]]; me.paint(); return me;
+  },
+  hr() {
+    const me = indoor('hr', 15, 12, (b, p, g, { L, R, top, end }) => {
+      b.boards(L, top, R, end, ['#5d4a3c', '#66523f', '#574538', '#6b5745']); b.wall(L, 22, R - L); p('#4b3a52', L, 27, R - L, 38); p('#5a4662', L, 27, R - L, 1); p('#3a2c40', L, 63, R - L, 2); p('#e0699f', L, 26, R - L, 1);
+      frame_(p, 76, 30, 60, 28, '#ece7da'); p('#e0699f', 84, 36, 5, 4); p('#e0699f', 91, 36, 5, 4); p('#e0699f', 85, 39, 10, 4); p('#e0699f', 87, 43, 6, 2); p('#e0699f', 89, 45, 2, 2); for (const y of [36, 41, 46]) p('#8f8b7d', 102, y, 26 - (y % 3) * 5, 2); // "we care" poster
+      nightWindow(p, 176, 29, 56, 30); b.rug(4 * T, 6 * T, 9 * T, 5 * T);
+    });
+    addDoor(me, 'meeting', 'right', 8); me.windows = [[176, 29, 56, 30]];
+    me.put('mydesk', 5, 6, 6, 1); me.block(6, 5, 4, 1); me.spot(8, 8, 'up', { act: 'hr' }); me.spot(6, 8, 'up', { act: 'hr', visitor: true });
+    me.put('shelf', 14, 4, 2, 1); me.put('sofa', 5, 11, 4, 1); me.spot(5, 11, 'down', { sit: true, ox: 12 }); me.spot(7, 11, 'down', { sit: true, ox: 12 }); me.put('tallplant', 2, 5); me.put('plant', 2, 12); me.put('plant', 15, 12); me.put('cooler', 10, 4); me.spot(10, 5, 'up', { act: 'water' });
+    me.npcs.push({ id: 'hr', name: 'HR', look: { team: 'creative', skin: 2, hair: 0, cut: 3, legs: 2, glasses: true, beard: false }, x: 8 * T, y: 6 * T, dir: 'down', path: [], phase: 0 });
+    me.lights = [[8, 7], [4, 10], [12, 10]]; me.paint(); return me;
   },
   games() {
     const me = indoor('games', 22, 14, (b, p, g, { L, R, top, end }) => {
@@ -108,7 +144,7 @@ const BUILD = {
       b.wall(L, 22, R - L); p('#6a55a4', L, 62, R - L, 2); frame_(p, 184, 25, 84, 36, '#24241f'); p('#101a22', 186, 27, 80, 31);
       b.rug(10 * T, 5 * T, 7 * T, 38);
     });
-    addDoor(me, 'office', 'left', 8); me.tv = [186, 27];
+    addDoor(me, 'office', 'left', 6); me.tv = [186, 27];
     [6, 8, 10].forEach(x => { me.put('arcade', x, 4); me.spot(x, 5, 'up', { act: 'play', pose: 'play' }); });
     [11, 13, 15].forEach(x => { me.put('beanbag', x, 6); me.spot(x, 6, 'up', { sit: true }); });
     me.put('vending', 19, 4); me.spot(19, 5, 'up', { act: 'soda' }); me.put('tallplant', 21, 4);
@@ -123,7 +159,7 @@ const BUILD = {
       b.wall(L, 22, R - L); frame_(p, 76, 25, 76, 35, '#8b8f90'); p('#46525a', 78, 27, 72, 31); for (let i = 0; i < 3; i++) for (let k = 0; k < 8; k++) p('#5d6b74', 92 + i * 24 - k, 28 + k * 4, 4, 4);
       [['#4f8fe0', 3], ['#e0699f', 6], ['#3fb0a2', 9]].forEach(([c, x], i) => { x = [3, 6, 14][i] * T; frame_(p, x + 2, 10 * T, 28, 46, c); p('rgba(255,255,255,.18)', x + 3, 10 * T + 1, 26, 2); });
     });
-    addDoor(me, 'street', 'bottom', 10);
+    addDoor(me, 'street', 'top', 15);
     [3, 5, 7].forEach(x => { me.put('treadmill', x, 5, 1, 2); me.spot(x, 6, 'up', { act: 'run', pose: 'run' }); });
     me.put('weights', 10, 4, 4); [11, 13].forEach(x => me.spot(x, 5, 'up', { act: 'lift', pose: 'play' }));
     me.put('bag', 17, 7); me.spot(16, 7, 'right', { act: 'box', pose: 'box' }); me.put('cooler', 20, 4); me.spot(20, 5, 'up', { act: 'water' });
@@ -132,34 +168,20 @@ const BUILD = {
     me.put('plant', 21, 13); me.put('plant', 2, 13);
     me.lights = [[6, 7], [13, 7], [18, 8], [6, 12], [16, 12]]; me.paint(); return me;
   },
-  street() {
-    const me = shell('street', 52, 19), W = me.w * T; me.outdoor = true;
-    me.open(2, 7, 50, 3); me.open(2, 14, 50, 4); me.open(25, 10, 4, 4); // two pavements and a crossing
-    const shops = [['cafe', 3, 13, 8, '#6b4a35', '#c1ff72'], ['office', 18, 18, 26, '#3c3f3a', ''], ['gym', 38, 13, 43, '#3d4653', '#ff6b5e']];
-    for (const [to, x, w, d] of shops) {
-      me.open(d, 6, 2, 1); me.doors.push({ to, x: d, y: 6, w: 2, h: 1, in: { x: d, y: 7, ox: 8, dir: 'down' } });
-      me.signs.push({ text: to === 'office' ? 'Agent Office' : PLACES[to], x: (x + w / 2) * T, y: to === 'office' ? 30 : 58 });
-    }
-    addDoor(me, 'park', 'bottom', 26); me.open(26, 18, 2, 1);
-    [5, 10, 15, 20, 33, 38, 44, 50].forEach(x => me.put('tree', x, 15)); [2, 17, 23, 30, 36, 51].forEach(x => me.put('lamp', x, 9));
-    [7, 12, 35, 41].forEach(x => { me.put('bench', x, 15, 2); me.spot(x, 15, 'down', { sit: true }); me.spot(x + 1, 15, 'down', { sit: true }); });
-    me.table(13, 9); me.put('bush', 5, 7); me.put('bush', 41, 7); me.put('bush', 49, 7);
-    me.cars = [{ x: 90, v: -74, y: 11.6, k: 0 }, { x: 560, v: -74, y: 11.6, k: 1 }, { x: 240, v: 62, y: 13.6, k: 2 }, { x: 700, v: 62, y: 13.6, k: 3 }];
-    me.lights = [2, 17, 23, 30, 36, 51].map(x => [x, 9]).concat([[9, 8], [27, 8], [44, 8]]);
-    me.baked = sheet(W, me.h * T, (p, g) => {
-      const roll = dice(41); p('#10131a', T, T, 52 * T, 6 * T); for (let i = 0; i < 40; i++) p('#59606e', T + (i * 83) % (52 * T), T + (i * 29) % 50, 1, 1);
-      const paving = (y0, y1) => { for (let y = y0; y < y1; y += 8) for (let x = T; x < 53 * T; x += 16) { p(roll() > .5 ? '#3f3f3a' : '#43433d', x, y, 16, 8); p('#35352f', x + (y / 8 % 2 ? 8 : 0), y, 1, 8); p('#35352f', x, y, 16, 1); } };
-      paving(7 * T, 10 * T); paving(14 * T, 18 * T); p('#5c5a51', T, 10 * T - 3, 52 * T, 3); p('#5c5a51', T, 14 * T, 52 * T, 3);
-      p('#26272a', T, 10 * T, 52 * T, 4 * T); for (let i = 0; i < 260; i++) p('#2c2d31', T + (roll() * 52 * T | 0), 10 * T + (roll() * 4 * T | 0), 2, 1);
-      for (let x = T + 6; x < 53 * T - 12; x += 28) if (x < 24 * T || x > 29 * T) p('#b9a76a', x, 12 * T - 1, 14, 2); for (let y = 10 * T + 3; y < 14 * T - 4; y += 10) p('#cfcabb', 25 * T, y, 4 * T, 5);
-      for (const [to, x, w, d, c, trim] of shops) {
-        const X = x * T, WW = w * T, top = to === 'office' ? 18 : 36, dx = d * T; p(LINE, X, top, WW, 7 * T - top); p(c, X + 1, top + 1, WW - 2, 7 * T - top - 1); p('rgba(255,255,255,.14)', X + 1, top + 1, WW - 2, 3); p('rgba(0,0,0,.25)', X + 1, 7 * T - 5, WW - 2, 5);
-        if (to === 'office') { for (let i = X + 10; i < X + WW - 24; i += 26) for (const y of [44, 70]) { if (y === 70 && i > dx - 30 && i < dx + 38) continue; const lit = (i * 7 + y) % 5 > 1; frame_(p, i, y, 20, 20, lit ? '#d9c58f' : '#22282a'); if (lit) { p('#f1e2b4', i + 2, y + 2, 16, 4); p('#7d6f4b', i + 1, y + 14, 18, 5); } p(LINE, i + 9, y, 1, 20); } }
-        else { for (const [a, e] of [[X + 10, dx - 8], [dx + 40, X + WW - 10]]) { if (e - a < 16) continue; frame_(p, a, 78, e - a, 26, '#d9c58f'); p('#f1e2b4', a + 2, 80, e - a - 4, 6); for (let i = a + 8; i < e - 8; i += 14) { p('#6b5836', i, 94, 8, 9); p('#6b5836', i + 2, 90, 4, 4); } } for (let i = X + 4; i < X + WW - 4; i += 8) p((i / 8 | 0) % 2 ? trim : INK, i, 68, Math.min(8, X + WW - 4 - i), 8); p('rgba(0,0,0,.3)', X + 4, 75, WW - 8, 2); }
-        p(LINE, dx - 3, 80, 38, 32); p('#6b665a', dx - 2, 81, 36, 31); p('#e9d9a8', dx, 83, 32, 29); p('#fff1c9', dx + 2, 85, 28, 8); p('#6b665a', dx + 15, 83, 2, 16); p('#6f9a3a', dx, 109, 32, 3);
-      }
-      for (let x = T; x < 53 * T; x += 1) if (x < 26 * T || x >= 28 * T) p(['#2f4a20', '#36552a', '#2a421d'][(x * 13 + (x >> 3) * 5) % 3], x, 18 * T - 2 - (x * 7 % 4), 1, 2 * T + 2 + (x * 7 % 4));
-      p('#4a4436', 26 * T, 18 * T, 32, 3 * T); [26 * T - 7, 28 * T].forEach(x => { p(LINE, x, 17 * T - 6, 7, 42); p('#8b8473', x + 1, 17 * T - 5, 5, 40); }); p('#6f9a3a', 26 * T, 20 * T - 3, 32, 2);
+  street() { // rows 7 to 17; the houses around it are drawn in town.js
+    const me = shell('street', 88, 17); me.by = 7; me.BH = 11; me.outdoor = true;
+    me.open(2, 7, 86, 3); me.open(2, 14, 86, 4); me.open(43, 10, 4, 4); // two pavements and a crossing
+    me.open(44, 6, 2, 1); me.doors.push({ to: 'office', x: 44, y: 6, w: 2, h: 1, in: { x: 44, y: 7, ox: 8, dir: 'down' } });
+    for (const [to, x] of [['park', 44], ['cafe', 5], ['gym', 85]]) { me.open(x, 17, 2, 1); me.doors.push({ to, side: 'bottom', x, y: 17, w: 2, h: 1, in: { x, y: 16, ox: 8, dir: 'up' } }); }
+    [9, 13, 17, 29, 33, 38, 51, 56, 61, 73, 78, 82].forEach(x => me.put('tree', x, 15)); [5, 12, 20, 27, 35, 41, 48, 54, 61, 69, 76, 84].forEach(x => me.put('lamp', x, 9));
+    [11, 30, 35, 53, 58, 75, 79].forEach(x => { me.put('bench', x, 15, 2); me.spot(x, 15, 'down', { sit: true }); me.spot(x + 1, 15, 'down', { sit: true }); });
+    me.table(31, 9); [23, 38, 51, 59, 67].forEach(x => me.put('bush', x, 7));
+    me.cars = []; // filled by city.js
+    me.lights = [[5, 15], [27, 8], [45, 8], [62, 8], [85, 15]];
+    me.baked = sheet(me.w * T, me.h * T, p => {
+      p('#26272a', 42 * T + 8, 12 * T - 1, 5 * T, 2); for (let y = 10 * T + 3; y < 14 * T - 4; y += 10) p('#cfcabb', 43 * T, y, 4 * T, 5);
+      for (const x of [5, 85]) { p('#2b2b26', x * T - 3, 17 * T + 1, 38, 15); p('#4a483f', x * T - 2, 17 * T + 2, 36, 13); } p('#5a5140', 44 * T - 4, 17 * T, 40, 16);
+      for (const x of [44 * T - 11, 46 * T + 4]) { p(LINE, x, 16 * T - 2, 7, 34); p('#8b8473', x + 1, 16 * T - 1, 5, 32); p('#a59d8a', x, 16 * T - 3, 7, 3); }
     });
     return me;
   },
@@ -175,15 +197,33 @@ const BUILD = {
     me.spot(19, 13, 'up', { ox: -8 }); me.spot(14, 16, 'left');
     me.lights = [[16, 8], [21, 8], [16, 15], [21, 15], [28, 13], [19, 3]];
     me.baked = sheet(me.w * T, me.h * T, (p, g) => {
-      const roll = dice(19), W = 36 * T, H = 22 * T; p('#28361f', T, T, W, H);
-      for (let i = 0; i < 1500; i++) p(['#2f4025', '#33472a', '#24311b'][i % 3], T + (roll() * (W - 4) | 0), T + (roll() * (H - 3) | 0), 1 + (i % 3), 2);
+      const roll = dice(19), W = 36 * T, H = 22 * T; // the grass itself is the town's
+      const hedge = (x, y, w, h) => { p(LINE, x, y, w, h); p('#2f4a20', x + 1, y + 1, w - 2, h - 2); for (let i = 0; i < w * h / 26; i++) p(i % 3 ? '#446b2b' : '#5d8f38', x + 1 + (roll() * (w - 4) | 0), y + 1 + (roll() * (h - 4) | 0), 3, 2); }; hedge(T, T, 17 * T - 6, 10); hedge(20 * T + 6, T, 17 * T - 6, 10); hedge(T, T, 9, H); hedge(W + 7, T, 9, H); hedge(T, H + 6, W, 10);
       const blob = (c, x, y, a, b) => { for (let j = -b; j <= b; j += 2) { const n = Math.sqrt(1 - j * j / b / b) * a & ~1; p(c, x - n, y + j, n * 2, 2); } };
       const path = (c, o) => { blob(c, cx, cy, 76 + o, 62 + o); p(c, 18 * T - 4 - o, T, 40 + 2 * o, 8 * T); p(c, cx, cy - 14 - o, 15 * T, 28 + 2 * o); p(c, cx - 14 - o, cy, 28 + 2 * o, 9 * T); }; path('#3a3527', 3); path('#5a5140', 0);
       for (let i = 0; i < 900; i++) { const x = T + (roll() * W | 0), y = T + (roll() * H | 0), d = Math.hypot((x - cx) / 74, (y - cy) / 60) < 1 || (Math.abs(y - cy) < 12 && x > cx && x < cx + 14 * T) || (Math.abs(x - cx) < 12 && y > cy && y < cy + 8 * T); if (d) p(i % 2 ? '#675d4a' : '#4f4738', x, y, 2, 1); }
       blob('#1f2b18', me.pond.x, me.pond.y, me.pond.a + 5, me.pond.b + 5); blob('#6b6350', me.pond.x, me.pond.y, me.pond.a + 2, me.pond.b + 2); blob('#27505f', me.pond.x, me.pond.y, me.pond.a - 2, me.pond.b - 2); blob('#2f5f70', me.pond.x - 8, me.pond.y - 6, me.pond.a - 22, me.pond.b - 16);
       [[-50, 14], [38, 20], [44, -14]].forEach(([a, b]) => { p('#446b2b', me.pond.x + a, me.pond.y + b, 9, 5); p('#e0699f', me.pond.x + a + 3, me.pond.y + b - 1, 3, 3); });
       for (let i = 0; i < 70; i++) { const x = 2 * T + (roll() * (W - 32) | 0), y = 2 * T + (roll() * (H - 32) | 0); if (Math.hypot((x - me.pond.x) / 92, (y - me.pond.y) / 54) > 1 && Math.hypot((x - cx) / 84, (y - cy) / 70) > 1 && Math.abs(x - cx) > 26 && Math.abs(y - cy) > 24) { p('#446b2b', x, y + 1, 1, 3); p(['#e0699f', '#f3e2b8', '#9b78dc', '#e8a93a'][i % 4], x - 1, y - 1, 3, 2); } }
-      p('#6f9a3a', 18 * T, T, 32, 2);
+    });
+    return me;
+  },
+  roof() {
+    const me = shell('roof', 28, 17), W = me.BW * T, R = T + W, end = 18 * T; me.outdoor = true; me.sky = 7 * T;
+    me.open(2, 8, 26, 9); me.signs.push({ text: 'Rooftop', x: 2 * T, y: 6.9 * T, align: 'left' });
+    addDoor(me, 'office', 'right', 11);
+    me.put('planter', 3, 8, 3); me.put('planter', 16, 8, 3); me.put('planter', 23, 8, 3);
+    me.put('telescope', 9, 8); me.spot(9, 9, 'up', { act: 'stars' });
+    me.put('firepit', 6, 12, 2); [[4, 'right'], [9, 'left']].forEach(([x, d]) => { me.put('beanbag', x, 12); me.spot(x, 12, d, { sit: true }); });
+    [12, 13].forEach(x => me.spot(x, 8, 'up')); me.put('bench', 12, 11, 2); me.spot(12, 11, 'down', { sit: true }); me.spot(13, 11, 'down', { sit: true });
+    me.table(17, 13); me.table(22, 13); me.put('tallplant', 2, 16); me.put('tallplant', 27, 16); me.put('plant', 12, 16); me.put('plant', 15, 16);
+    me.string = [[2 * T, 27 * T, 9.2 * T], [2 * T, 27 * T, 14.6 * T]]; me.lights = [[7, 12], [17, 12], [22, 12], [12, 10]];
+    me.baked = sheet(me.w * T, me.h * T, (p, g) => {
+      const b = brushes(p, g, dice(63)); p('#141412', T, 6 * T, W, 12 * T);
+      b.boards(T + 6, 7 * T, R - 6, end - 6, ['#54483a', '#5a4d3d', '#4e4336', '#5e513f']);
+      p('#7a7568', T, 6 * T - 3, W, 4); p('#8b8473', T, 6 * T - 3, W, 1); p('#4a473e', T, 6 * T + 1, W, 25); for (let x = T + 20; x < R; x += 32) p('#3f3c34', x, 6 * T + 3, 1, 22); p('#35332c', T, 7 * T + 8, W, 3); p('rgba(0,0,0,.25)', T, 7 * T + 11, W, 5);
+      for (const x of [T, R - 7]) { p(LINE, x, 6 * T, 7, 12 * T); p('#6b665a', x + 1, 6 * T, 5, 12 * T); p('#8b8473', x + 1, 6 * T, 1, 12 * T); } p(LINE, T, end - 8, W, 8); p('#6b665a', T + 1, end - 7, W - 2, 5); p('#8b8473', T + 1, end - 7, W - 2, 1);
+      b.rug(3 * T + 4, 11 * T - 2, 7 * T, 50); doorways(me, p);
     });
     return me;
   },
@@ -193,26 +233,27 @@ const BUILD = {
 const LIVE = {
   arcade(x, y, i, s) { rect('#0f1a2a', x + 4, y + 12, 20, 15); const n = i.x; for (let k = 0; k < 4; k++) rect([LIME, AMBER, RED, INK][(k + n) % 4], x + 6 + (k * 5 + (s * 3 | 0) * (k % 2 ? 1 : 2) + n) % 16, y + 14 + (k * 3 + (s * 4 | 0)) % 9, 2, 2); rect(LIME, x + 6 + Math.round(7 + 7 * Math.sin(s * 2 + n)), y + 24, 4, 1); },
   treadmill(x, y, i, s, busy) { rect(busy ? LIME : '#3a4a26', x + 7, y + 4, busy ? 4 + (s * 2 | 0) % 11 : 3, 2); const o = busy ? (s * 40 | 0) % 6 : 0; for (let k = o; k < 28; k += 6) rect('#2a2b26', x + 6, y + 15 + k, 16, 1); },
+  firepit(x, y, i, s) { for (let k = 0; k < 7; k++) { const h = 5 + Math.round(5 * Math.abs(Math.sin(s * 5 + k * 1.9))) - Math.abs(k - 3); rect('#d6582a', x + 8 + k * 3, y + 16 - h, 3, h); rect(AMBER, x + 8 + k * 3, y + 16 - (h >> 1), 2, h >> 1); if (k % 3 === 1) rect('#fff1c9', x + 8 + k * 3, y + 14, 2, 2); } },
   fountain(x, y, i, s) { for (let k = 0; k < 12; k++) { const t = (s * .9 + k / 12) % 1, d = (k % 2 ? 1 : -1) * (4 + k); rect(k % 3 ? '#8fc4d4' : '#d3ecf2', x + 32 + d * t * 1.5, y + 4 - 14 * Math.sin(t * Math.PI) * (1 - t * .3) + t * 26, 2, 2); } },
   pingpong(x, y, i, s, busy) { const t = busy ? Math.abs((s * .9) % 2 - 1) : .3; rect(INK, x + 8 + t * 64, y + 16 - (busy ? Math.abs(Math.sin(t * Math.PI * 2)) * 9 : 0), 2, 2); },
 };
 function scenery(at, s) { // things that belong to one place
   const h = here;
-  if (h.screen) { const [x, y] = h.screen; for (let i = 0; i < 9; i++) { const v = 6 + (i * 7) % 11 + Math.round(3 * Math.sin(s * .8 + i)); rect(i === 8 ? LIME : '#6f9a3a', x + 5 + i * 7, y + 28 - v, 5, v); } rect(INK, x + 5, y + 4, 26, 2); }
+  if (h.screen) meetingScreen(...h.screen, s);
   if (h.tv) { const [x, y] = h.tv; rect('#1b3a2a', x, y + 16, 80, 15); rect('#33557a', x, y, 80, 16); for (let i = 0; i < 6; i++) rect('#2a5a3a', x + ((i * 17 - s * 18) % 96 + 96) % 96 - 8 < 72 ? x + Math.max(0, ((i * 17 - s * 18) % 96 + 96) % 96 - 8) : x + 72, y + 12, 8, 6); rect(RED, x + 34 + Math.round(8 * Math.sin(s)), y + 20, 12, 6); rect(INK, x + 38 + Math.round(8 * Math.sin(s)), y + 18, 4, 3); }
   if (h.pond) for (let i = 0; i < 3; i++) { const a = s * .22 + i * 2.1, x = Math.round(h.pond.x + Math.cos(a) * 46), y = Math.round(h.pond.y + Math.sin(a) * 20), f = Math.sin(a) < 0 ? 1 : -1; rect('rgba(200,230,240,.25)', x - 6, y + 4, 13, 1); rect(i ? '#e6dcc6' : '#8a6c4c', x - 4, y, 9, 4); rect(i ? '#f3f0e8' : '#446b2b', x + (f > 0 ? 3 : -5), y - 4, 4, 5); rect(AMBER, x + (f > 0 ? 7 : -7), y - 2, 2, 1); }
-  for (const c of h.cars || []) at(c.y * T + 4, () => { const y = Math.round(c.y * T) - 26, x = Math.round(c.x); if (c.v > 0) img(CARS[c.k](), x - 30, y); else { ctx.save(); ctx.translate(x + 30, y); ctx.scale(-1, 1); img(CARS[c.k](), 0, 0); ctx.restore(); } });
+  for (const c of h.cars || []) carDraw(at, c);
+}
+// Live figures, or who is reporting while a meeting is on
+function meetingScreen(x, y, s) {
+  const all = typeof life !== 'undefined' && life.all, W = 150, H = 33, words = (t, a, b, c, size = 6, align = 'left') => { ctx.font = `600 ${size}px ${BODY}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = c; ctx.fillText(t, a, b); };
+  rect('#12180d', x, y, W, H); rect('#1a2411', x, y, W, 9); ctx.letterSpacing = '0px';
+  const n = k => data.agents.filter(a => a.status === k).length, bars = [['Working', n('working'), LIME], ['Need you', n('waiting'), AMBER], ['On a break', n('idle'), '#a39c8b']], most = Math.max(1, ...bars.map(b => b[1]));
+  words(all ? 'All hands' : 'Team today', x + 4, y + 5, INK); words(all ? `${all.here} of ${data.agents.length} here` : `${data.agents.length} agents`, x + W - 4, y + 5, LIME, 5.5, 'right');
+  const now_ = all && all.speaker && bots.get(all.speaker);
+  if (now_ && all.started) { words(cut(now_.name, W - 26), x + 21, y + 16, INK, 6.5); words(cut(now_.text || '', W - 26), x + 21, y + 25, 'rgba(243,240,232,.7)', 5.5); ctx.drawImage(figure(now_.look, 'down'), 4, 1, 16, 15, x + 3, y + 13, 16, 15); return; }
+  bars.forEach(([t, v, c], i) => { const yy = y + 12 + i * 7; words(t, x + 4, yy + 2.5, 'rgba(243,240,232,.7)', 5); rect('#26331a', x + 38, yy, 94, 4); rect(c, x + 38, yy, Math.round(94 * v / most), 4); words(String(v), x + W - 4, yy + 2.5, INK, 5.5, 'right'); });
 }
 // People wait for a car that is right in front of them
-const inCar = (h, x, y) => (h.cars || []).some(c => Math.abs(c.x - x) < 35 && y > c.y * T - 13 && y < c.y * T + 5);
+const inCar = (h, x, y) => (h.cars || []).some(c => { const dx = x - c.x, dy = y - 4 - c.gy, f = Math.cos(c.h), g = Math.sin(c.h); return Math.abs(dx * f + dy * g) < 35 && Math.abs(dy * f - dx * g) < 10; });
 const carAhead = b => { const h = place(b.place), t = b.path[0]; if (!h.cars || !t) return false; const d = Math.hypot(t.x - b.x, t.y - b.y) || 1; return !inCar(h, b.x, b.y) && inCar(h, b.x + (t.x - b.x) / d * 5, b.y + (t.y - b.y) / d * 5); };
-// Cars stop for anybody on the crossing or in front of them, and keep a gap to the car in front.
-function drive(h, dt, people) {
-  const busy = people.some(p => p.x > 24.5 * T && p.x < 29.5 * T && p.y > 9.8 * T && p.y < 14.4 * T);
-  for (const c of h.cars) {
-    const d = Math.sign(c.v), edge = d > 0 ? 25 * T - 38 - c.x : c.x - 29 * T - 38, ahead = h.cars.some(o => o !== c && o.y === c.y && (o.x - c.x) * d > 0 && (o.x - c.x) * d < 74);
-    const person = people.some(p => (p.x - c.x) * d > 34 && (p.x - c.x) * d < 46 && p.y > c.y * T - 13 && p.y < c.y * T + 5);
-    if (person || (busy && edge > -4 && edge < 10) || ahead) continue;
-    c.x += c.v * dt; if (c.x > 54 * T + 30) c.x = -40; if (c.x < -40) c.x = 54 * T + 30;
-  }
-}

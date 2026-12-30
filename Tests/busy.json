@@ -73,7 +73,16 @@
    "act": "edit",
    "text": "Editing cart-drawer.blade.php",
    "since": 1798455000000,
-   "app": ""
+   "app": "",
+   "steps": [
+    "Reading cart.js",
+    "Searching",
+    "Reading CartController.php"
+   ],
+   "event": {
+    "id": "e1",
+    "kind": "pass"
+   }
   },
   {
    "id": "s2",
@@ -154,7 +163,11 @@
    "act": "rest",
    "text": "Taking a break",
    "since": 1798354000000,
-   "app": "VS Code"
+   "app": "VS Code",
+   "steps": [
+    "Editing invoice.php",
+    "Running a command"
+   ]
   },
   {
    "id": "a5",
@@ -223,5 +236,6 @@
   "chip": 54,
   "battery": 29,
   "level": 0
- }
+ },
+ "issues": []
 }
