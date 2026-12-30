@@ -10,6 +10,8 @@ struct Project: Codable {
     var today: Int?     // tokens since midnight
 }
 
+struct Event: Codable, Equatable { var id: String; var kind: String } // error | pass
+
 struct Agent: Codable {
     var id: String
     var parent: String?
@@ -25,6 +27,10 @@ struct Agent: Codable {
     var app: String
     var today: Int?     // tokens since midnight, with helpers for a lead
     var context: Int?   // tokens the agent is holding in memory now
+    var steps: [String]?  // earlier steps, newest first
+    var wrote: Double?    // last log write, ms since 1970
+    var event: Event?     // newest failed step or passed test run
+    var paused: Bool?     // frozen, by this app or in a terminal
 }
 
 struct Snapshot: Codable {
@@ -32,4 +38,7 @@ struct Snapshot: Codable {
     var agents: [Agent]
     var usage: Usage?
     var heat: Heat?
+    var machine: Machine?
+    var pause: PauseState?
+    var issues: [String]?  // what could not be read, in plain words
 }

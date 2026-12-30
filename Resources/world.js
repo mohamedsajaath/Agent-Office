@@ -6,8 +6,9 @@ const ROW = 5;           // tiles for each row of desks
 const MINE = 13;         // width of your own office
 const FRONT = 7;         // height of the lounge and your office, with the front wall
 
-/** rooms: [{id, cols, rows}] -> a world object. Neighbouring rooms share a wall. */
-function buildWorld(rooms, aspect) {
+/** rooms: [{id, cols, rows}], owned: things bought for the office -> a world object. Neighbouring rooms share a wall. */
+function buildWorld(rooms, aspect, owned = []) {
+  const has = id => owned.includes(id);
   const rw = r => r.cols * SEAT + 3;
   const widest = Math.max(12, ...rooms.map(rw)), total = rooms.reduce((n, r) => n + rw(r), 0);
   let best = null;
@@ -58,17 +59,23 @@ function buildWorld(rooms, aspect) {
   const units = [
     [6, x => { put('sofa', x, y + 1, 4, 1); put('table', x + 1, y + 3, 2, 1); spot(x, y + 1, 'down', { sit: true, ox: 12 }); spot(x + 2, y + 1, 'down', { sit: true, ox: 12 }); spot(x + 4, y + 3, 'left'); }],
     [6, x => { put('counter', x, y + 1, 4, 1); put('tallplant', x + 4, y + 1); spot(x, y + 2, 'up', { act: 'coffee' }); spot(x + 2, y + 2, 'up', { act: 'coffee' }); }],
-    [6, x => { put('shelf', x, y + 1, 2, 1); put('shelf', x + 2, y + 1, 2, 1); spot(x + 1, y + 2, 'up'); spot(x + 3, y + 2, 'up'); }],
+    [6, x => { put('shelf', x, y + 1, 2, 1); put('shelf', x + 2, y + 1, 2, 1); spot(x + 1, y + 2, 'up', { act: 'library' }); spot(x + 3, y + 2, 'up', { act: 'library' }); }],
   ];
   let ux = lx + 1, n = 0;
   while (ux + 5 <= lx + lw) { units[n % 3][1](ux); ux += 6; n++; }
   for (let i = lx + 1; i < lx + lw - 1; i += 4) spot(i, y + 4, i % 8 ? 'down' : 'right');
   put('plant', lx, y + 5); put('plant', lx + lw - 1, y + 5);
+  put('bell', door + 3, y + 5); world.bell = { x: door + 3, y: y + 4, dir: 'down', act: 'bell' };
+  if (has('neon')) put('neon', lx + lw - 4, y + 5, 3, 1);
+  if (has('aquarium')) put('aquarium', ox + 1, y + 5, 3, 1);
+  if (has('plants')) { put('tallplant', ox, y + 5); for (let j = by + 5; j < y - 4; j += 5) put('tallplant', bx + 1, j); }
+  world.frame = { x: bx * T + 27, y: by * T + 14 }; world.portrait = { x: bx + 2, y: by + 3, dir: 'up', act: 'portrait' };
 
   const mid = ox + 6;
   put('mydesk', mid - 3, y + 1, 6, 1); block(mid - 1, y, 2, 1);
   world.you = { x: mid * T, y: (y + 1) * T };
   world.deskSpot = { x: mid - 1, y, ox: 8, dir: 'down', tuck: true, home: true, act: 'desk' };
+  if (has('roof')) addDoor(world, 'roof', 'left', y + 3);
   addDoor(world, 'meeting', 'left', y - 2); addDoor(world, 'games', 'right', y - 2); addDoor(world, 'street', 'bottom', door);
   put('meter', ox + 1, y + 1); put('heat', ox + MINE - 3, y + 1);
   world.wait = [mid - 1, mid - 5, mid + 3].map(x => ({ x, y: y + 3, ox: 8, dir: 'up' }))
@@ -106,15 +113,17 @@ function brushes(p, g, roll) {
 // A way out in an outer wall, two tiles wide. "in" is where you stand after coming through it.
 function addDoor(me, to, side, at) {
   const { bx, by, BW, BH, w, solid } = me, right = bx + BW - 1, low = by + BH - 1;
-  const d = side === 'bottom' ? { x: at, y: low, w: 2, h: 1, in: { x: at, y: low - 1, ox: 8, dir: 'up' } }
+  const d = side === 'top' ? { x: at, y: by, w: 2, h: 1, in: { x: at, y: by + 3, ox: 8, dir: 'down' } } : side === 'bottom' ? { x: at, y: low, w: 2, h: 1, in: { x: at, y: low - 1, ox: 8, dir: 'up' } }
     : side === 'left' ? { x: bx, y: at, w: 1, h: 2, in: { x: bx + 1, y: at, dir: 'right' } } : { x: right, y: at, w: 1, h: 2, in: { x: right - 1, y: at, dir: 'left' } };
   for (let j = d.y; j < d.y + d.h; j++) for (let i = d.x; i < d.x + d.w; i++) solid[j * w + i] = 0;
+  if (side === 'top') for (let j = by; j < by + 3; j++) solid[j * w + at] = solid[j * w + at + 1] = 0; // through the back wall
   me.doors.push({ to, side, ...d });
 }
 function doorways(me, p) {
   for (const d of me.doors) {
     const x = d.x * T, y = d.y * T;
-    if (d.side === 'bottom') { const e = y + T - 6; p('#2b2b26', x, e - 2, 32, 24); p('#34342f', x + 1, e - 1, 30, 22); p('#6f9a3a', x, e, 32, 2); }
+    if (d.side === 'top') { p(LINE, x - 5, y, 42, 56); p('#6b665a', x - 4, y, 40, 55); p('#8b8473', x - 4, y, 1, 55); p('#34342f', x, y - 3, 32, 60); for (let k = y + 5; k < y + 54; k += 12) p('#2b2b26', x, k, 32, 1); p('#6f9a3a', x, y + 54, 32, 2); }
+    else if (d.side === 'bottom') { const e = y + T - 6; p('#2b2b26', x, e - 2, 32, 24); p('#34342f', x + 1, e - 1, 30, 22); p('#6f9a3a', x, e, 32, 2); }
     else { const l = d.side === 'left', a = l ? x - 10 : x + 9; p(LINE, a - 1, y - 3, 19, 38); p('#6b665a', a, y - 2, 17, 36); p('#34342f', a, y, 17, 32); p('#6f9a3a', l ? x + 5 : x + 9, y, 2, 32); }
   }
 }

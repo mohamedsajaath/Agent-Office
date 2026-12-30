@@ -5,7 +5,9 @@ struct Usage: Codable {
     var limits: [Limit]
     var fetched: Double?   // when Claude Code last saved the limits, ms since 1970
     var today: Int?        // nil until the first count has finished
+    var others: [ToolUsage]?  // other tools that keep their limits on this Mac
 }
+struct ToolUsage: Codable { var name: String; var limits: [Limit]; var fetched: Double?; var plan: String? }
 
 /// Plan limits, from the copy Claude Code keeps in ~/.claude.json. Only the usage entry is used.
 final class LimitReader {
@@ -62,14 +64,15 @@ final class TokenCounter {
 
     init(home: String) { root = home + "/.claude/projects" }
 
-    func count() -> Totals {
+    /// quick: only the logs of agents that are here now, a few times a minute. Otherwise every log on the Mac.
+    func count(quick: [String]? = nil) -> Totals {
         let start = Calendar.current.startOfDay(for: Date())
         if start != day {
             day = start; offsets = [:]; entries = [:]
             let f = ISO8601DateFormatter(); f.formatOptions.insert(.withFractionalSeconds)
             midnight = f.string(from: start)
         }
-        for path in logs(since: start) { read(path) }
+        for path in quick ?? logs(since: start) { read(path) }
         var t = Totals()
         for e in entries.values {
             t.all += e.tokens; t.folder[e.folder, default: 0] += e.tokens; t.session[e.session, default: 0] += e.tokens
